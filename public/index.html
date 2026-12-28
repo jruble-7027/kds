@@ -46,8 +46,11 @@
 
     <!-- Network Info Banner (for kitchen tablet connection) -->
     <div id="local-ip-banner" style="background: #EEF2F6; padding: 6px 24px; font-size: 0.8rem; color: #334155; border-bottom: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-      <span>📱 <strong>Kitchen Touchscreen Setup:</strong> Open this URL on any iPad or kitchen tablet: <code>http://localhost:3000?view=kitchen</code></span>
-      <div style="display: flex; gap: 8px; align-items: center;">
+      <span id="local-ip-text">📱 <strong>Kitchen Touchscreen Setup:</strong> Open this URL on any iPad or kitchen tablet: <code>http://localhost:3000?view=kitchen</code></span>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <button id="seed-demo-orders-btn" class="btn-card-action" style="padding: 2px 10px; font-size: 0.75rem; background: #EFF6FF; color: #1D4ED8; border-color: #93C5FD; font-weight: 700;" onclick="window.CFA_APP.seedDemoOrders()">
+          ✨ Load Demo Orders
+        </button>
         <button id="clear-all-orders-btn" class="btn-card-action" style="padding: 2px 10px; font-size: 0.75rem; background: #FEF2F2; color: #DC2626; border-color: #FCA5A5; font-weight: 700;" onclick="window.CFA_APP.clearAllOrders()">
           🗑️ Clear All Orders
         </button>
@@ -118,7 +121,10 @@
     <div id="empty-state" style="display: none; text-align: center; padding: 60px 20px; color: #64748B;">
       <div style="font-size: 3rem; margin-bottom: 10px;">📦</div>
       <h3 style="font-size: 1.25rem; font-weight: 700; color: #1E293B;">No Catering Orders Found</h3>
-      <p style="margin-top: 6px;">There are no active orders matching your filter.</p>
+      <p style="margin-top: 6px;">There are no active orders matching your filter. Sync from your Catering Dashboard or load sample orders below.</p>
+      <button type="button" class="btn-card-action" style="margin-top: 14px; background: #0F172A; color: #FFF; border-color: #0F172A; padding: 8px 16px; font-size: 0.85rem; font-weight: 700;" onclick="window.CFA_APP.seedDemoOrders()">
+        ✨ Load Sample Demo Orders
+      </button>
     </div>
   </main>
 

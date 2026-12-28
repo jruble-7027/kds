@@ -93,103 +93,118 @@ try {
   db.exec("ALTER TABLE orders ADD COLUMN is_new_unseen INTEGER DEFAULT 0;");
 } catch (e) {}
 
+function insertDemoOrders() {
+  // Remove any previous copies of the demo order numbers first
+  const demoNums = ['#CFA-8490', '#CFA-8492', '#CFA-8493'];
+  for (const num of demoNums) {
+    const existing = db.prepare('SELECT id FROM orders WHERE order_number = ?').get(num);
+    if (existing) {
+      db.prepare('DELETE FROM order_items WHERE order_id = ?').run(existing.id);
+      db.prepare('DELETE FROM order_activity_logs WHERE order_id = ?').run(existing.id);
+      db.prepare('DELETE FROM orders WHERE id = ?').run(existing.id);
+    }
+  }
+
+  const now = new Date();
+
+  // Order 1: Due in 45 minutes (Active & needs prep)
+  const time1 = new Date(now.getTime() + 45 * 60 * 1000).toISOString();
+  const order1Id = 'ord-' + crypto.randomUUID().slice(0, 8);
+  db.prepare(`
+    INSERT INTO orders (id, order_number, customer_name, customer_phone, organization, pickup_time, order_type, guest_count, special_notes, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    order1Id, '#CFA-8492', 'Sarah Jenkins', '555-234-8901', 'Memorial Medical Center',
+    time1, 'Pickup', 35, 'Hospital event room 4B. Need extra wet wipes.', 'in_prep',
+    now.toISOString(), now.toISOString()
+  );
+
+  const items1 = [
+    { name: 'Nugget Tray (Medium - 120 ct)', category: 'Trays', quantity: 2, unit: 'Trays' },
+    { name: 'Mac & Cheese Tray (Medium)', category: 'Sides', quantity: 2, unit: 'Trays' },
+    { name: 'Fresh Fruit Tray (Small)', category: 'Trays', quantity: 1, unit: 'Tray' },
+    { name: 'Sweet Tea Gallon', category: 'Beverages', quantity: 2, unit: 'Gallons' },
+    { name: 'Chick-fil-A Sauce 8oz Bottle', category: 'Sauces', quantity: 3, unit: 'Bottles' },
+    { name: 'Barbeque Sauce Packets', category: 'Sauces', quantity: 25, unit: 'Packets' },
+    { name: 'Serving Utensils & Plates Kit', category: 'Paper Goods', quantity: 35, unit: 'Sets' }
+  ];
+  for (const it of items1) {
+    db.prepare(`
+      INSERT INTO order_items (id, order_id, name, category, quantity, unit, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run('item-' + crypto.randomUUID().slice(0, 8), order1Id, it.name, it.category, it.quantity, it.unit, now.toISOString());
+  }
+  db.prepare(`
+    INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run('log-' + crypto.randomUUID().slice(0, 8), order1Id, 'order_created', 'Catering order booked for Memorial Medical Center', 'Order Desk', now.toISOString());
+
+  // Order 2: Due in 2 hours
+  const time2 = new Date(now.getTime() + 120 * 60 * 1000).toISOString();
+  const order2Id = 'ord-' + crypto.randomUUID().slice(0, 8);
+  db.prepare(`
+    INSERT INTO orders (id, order_number, customer_name, customer_phone, organization, pickup_time, order_type, guest_count, special_notes, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    order2Id, '#CFA-8493', 'Coach Marcus Vance', '555-876-5432', 'Westlake High Varsity',
+    time2, 'Delivery', 50, 'Deliver to Gym entrance. Call on arrival.', 'new',
+    now.toISOString(), now.toISOString()
+  );
+
+  const items2 = [
+    { name: 'Chick-n-Strips Tray (Large - 75 ct)', category: 'Trays', quantity: 2, unit: 'Trays' },
+    { name: 'Grilled Cool Wrap Tray (Medium - 10 halves)', category: 'Trays', quantity: 2, unit: 'Trays' },
+    { name: 'Lemonade Gallon', category: 'Beverages', quantity: 3, unit: 'Gallons' },
+    { name: 'Polynesian Sauce Packets', category: 'Sauces', quantity: 40, unit: 'Packets' },
+    { name: 'Garden Herb Ranch Packets', category: 'Sauces', quantity: 20, unit: 'Packets' },
+    { name: 'Chocolate Chunk Cookie Platter', category: 'Desserts', quantity: 2, unit: 'Platters' }
+  ];
+  for (const it of items2) {
+    db.prepare(`
+      INSERT INTO order_items (id, order_id, name, category, quantity, unit, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run('item-' + crypto.randomUUID().slice(0, 8), order2Id, it.name, it.category, it.quantity, it.unit, now.toISOString());
+  }
+  db.prepare(`
+    INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run('log-' + crypto.randomUUID().slice(0, 8), order2Id, 'order_created', 'Catering order booked for Westlake High Varsity', 'Order Desk', now.toISOString());
+
+  // Order 3: Ready for pickup
+  const time3 = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+  const order3Id = 'ord-' + crypto.randomUUID().slice(0, 8);
+  db.prepare(`
+    INSERT INTO orders (id, order_number, customer_name, customer_phone, organization, pickup_time, order_type, guest_count, special_notes, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    order3Id, '#CFA-8490', 'Emily Thompson', '555-334-1122', 'First Baptist Church',
+    time3, 'Pickup', 20, 'Will arrive in white Ford Explorer.', 'ready',
+    now.toISOString(), now.toISOString()
+  );
+
+  const items3 = [
+    { name: 'Nugget Tray (Small - 64 ct)', category: 'Trays', quantity: 1, unit: 'Tray', is_verified: 1 },
+    { name: 'Sunjoy Gallon (Tea/Lemonade blend)', category: 'Beverages', quantity: 2, unit: 'Gallons', is_verified: 1 },
+    { name: 'Honey Mustard Sauce Packets', category: 'Sauces', quantity: 20, unit: 'Packets', is_verified: 1 }
+  ];
+  for (const it of items3) {
+    db.prepare(`
+      INSERT INTO order_items (id, order_id, name, category, quantity, unit, is_verified, verified_at, verified_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run('item-' + crypto.randomUUID().slice(0, 8), order3Id, it.name, it.category, it.quantity, it.unit, it.is_verified, now.toISOString(), 'Chef Dave', now.toISOString());
+  }
+  db.prepare(`
+    INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run('log-' + crypto.randomUUID().slice(0, 8), order3Id, 'order_created', 'Order booked', 'Order Desk', now.toISOString());
+}
+
 // Sample Data Seeder if empty
 function seedIfEmpty() {
   const countRow = db.prepare('SELECT COUNT(*) as count FROM orders').get();
   if (countRow.count === 0) {
     console.log('Seeding initial catering demo orders...');
-    const now = new Date();
-    
-    // Order 1: Due in 45 minutes (Active & needs prep)
-    const time1 = new Date(now.getTime() + 45 * 60 * 1000).toISOString();
-    const order1Id = 'ord-' + crypto.randomUUID().slice(0, 8);
-    db.prepare(`
-      INSERT INTO orders (id, order_number, customer_name, customer_phone, organization, pickup_time, order_type, guest_count, special_notes, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      order1Id, '#CFA-8492', 'Sarah Jenkins', '555-234-8901', 'Memorial Medical Center',
-      time1, 'Pickup', 35, 'Hospital event room 4B. Need extra wet wipes.', 'in_prep',
-      now.toISOString(), now.toISOString()
-    );
-
-    const items1 = [
-      { name: 'Nugget Tray (Medium - 120 ct)', category: 'Trays', quantity: 2, unit: 'Trays' },
-      { name: 'Mac & Cheese Tray (Medium)', category: 'Sides', quantity: 2, unit: 'Trays' },
-      { name: 'Fresh Fruit Tray (Small)', category: 'Trays', quantity: 1, unit: 'Tray' },
-      { name: 'Sweet Tea Gallon', category: 'Beverages', quantity: 2, unit: 'Gallons' },
-      { name: 'Chick-fil-A Sauce 8oz Bottle', category: 'Sauces', quantity: 3, unit: 'Bottles' },
-      { name: 'Barbeque Sauce Packets', category: 'Sauces', quantity: 25, unit: 'Packets' },
-      { name: 'Serving Utensils & Plates Kit', category: 'Paper Goods', quantity: 35, unit: 'Sets' }
-    ];
-    for (const it of items1) {
-      db.prepare(`
-        INSERT INTO order_items (id, order_id, name, category, quantity, unit, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run('item-' + crypto.randomUUID().slice(0, 8), order1Id, it.name, it.category, it.quantity, it.unit, now.toISOString());
-    }
-    db.prepare(`
-      INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run('log-' + crypto.randomUUID().slice(0, 8), order1Id, 'order_created', 'Catering order booked for Memorial Medical Center', 'Order Desk', now.toISOString());
-
-    // Order 2: Due in 2 hours
-    const time2 = new Date(now.getTime() + 120 * 60 * 1000).toISOString();
-    const order2Id = 'ord-' + crypto.randomUUID().slice(0, 8);
-    db.prepare(`
-      INSERT INTO orders (id, order_number, customer_name, customer_phone, organization, pickup_time, order_type, guest_count, special_notes, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      order2Id, '#CFA-8493', 'Coach Marcus Vance', '555-876-5432', 'Westlake High Varsity',
-      time2, 'Delivery', 50, 'Deliver to Gym entrance. Call on arrival.', 'new',
-      now.toISOString(), now.toISOString()
-    );
-
-    const items2 = [
-      { name: 'Chick-n-Strips Tray (Large - 75 ct)', category: 'Trays', quantity: 2, unit: 'Trays' },
-      { name: 'Grilled Cool Wrap Tray (Medium - 10 halves)', category: 'Trays', quantity: 2, unit: 'Trays' },
-      { name: 'Lemonade Gallon', category: 'Beverages', quantity: 3, unit: 'Gallons' },
-      { name: 'Polynesian Sauce Packets', category: 'Sauces', quantity: 40, unit: 'Packets' },
-      { name: 'Garden Herb Ranch Packets', category: 'Sauces', quantity: 20, unit: 'Packets' },
-      { name: 'Chocolate Chunk Cookie Platter', category: 'Desserts', quantity: 2, unit: 'Platters' }
-    ];
-    for (const it of items2) {
-      db.prepare(`
-        INSERT INTO order_items (id, order_id, name, category, quantity, unit, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run('item-' + crypto.randomUUID().slice(0, 8), order2Id, it.name, it.category, it.quantity, it.unit, now.toISOString());
-    }
-    db.prepare(`
-      INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run('log-' + crypto.randomUUID().slice(0, 8), order2Id, 'order_created', 'Catering order booked for Westlake High Varsity', 'Order Desk', now.toISOString());
-
-    // Order 3: Ready for pickup
-    const time3 = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
-    const order3Id = 'ord-' + crypto.randomUUID().slice(0, 8);
-    db.prepare(`
-      INSERT INTO orders (id, order_number, customer_name, customer_phone, organization, pickup_time, order_type, guest_count, special_notes, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      order3Id, '#CFA-8490', 'Emily Thompson', '555-334-1122', 'First Baptist Church',
-      time3, 'Pickup', 20, 'Will arrive in white Ford Explorer.', 'ready',
-      now.toISOString(), now.toISOString()
-    );
-
-    const items3 = [
-      { name: 'Nugget Tray (Small - 64 ct)', category: 'Trays', quantity: 1, unit: 'Tray', is_verified: 1 },
-      { name: 'Sunjoy Gallon (Tea/Lemonade blend)', category: 'Beverages', quantity: 2, unit: 'Gallons', is_verified: 1 },
-      { name: 'Honey Mustard Sauce Packets', category: 'Sauces', quantity: 20, unit: 'Packets', is_verified: 1 }
-    ];
-    for (const it of items3) {
-      db.prepare(`
-        INSERT INTO order_items (id, order_id, name, category, quantity, unit, is_verified, verified_at, verified_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run('item-' + crypto.randomUUID().slice(0, 8), order3Id, it.name, it.category, it.quantity, it.unit, it.is_verified, now.toISOString(), 'Chef Dave', now.toISOString());
-    }
-    db.prepare(`
-      INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run('log-' + crypto.randomUUID().slice(0, 8), order3Id, 'order_created', 'Order booked', 'Order Desk', now.toISOString());
+    insertDemoOrders();
   }
 }
 seedIfEmpty();
@@ -217,7 +232,7 @@ setInterval(() => {
       sseClients.delete(client);
     }
   }
-}, 25000);
+}, 25000).unref();
 
 // Helper: Get complete order data with items & logs
 function getFullOrder(orderId) {
@@ -278,7 +293,8 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.zip': 'application/zip'
 };
 
 // Authentication Helper (Only enforced when KDS_PASSWORD is set in environment, e.g. on Railway)
@@ -396,7 +412,7 @@ function renderLoginPage(errorMsg = '') {
 </head>
 <body>
   <div class="login-card">
-    <div class="badge">🐔</div>
+    <div class="badge">🍳</div>
     <h1>Catering Kitchen KDS</h1>
     <p>Enter your team PIN or password to view live orders</p>
     ${errorMsg ? `<div class="err">${errorMsg}</div>` : ''}
@@ -1089,6 +1105,43 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // POST /api/orders/clear-all (Wipe all orders from KDS to start completely fresh)
+  if ((pathname === '/api/orders/clear-all' && method === 'POST') || (pathname === '/api/orders' && method === 'DELETE')) {
+    try {
+      const orderCount = db.prepare('SELECT COUNT(*) as count FROM orders').get().count;
+      db.prepare('DELETE FROM order_items').run();
+      db.prepare('DELETE FROM order_activity_logs').run();
+      db.prepare('DELETE FROM orders').run();
+
+      broadcastEvent('orders_cleared', {
+        clearedAt: new Date().toISOString(),
+        count: orderCount
+      });
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, count: orderCount, message: `Cleared ${orderCount} orders from KDS.` }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // POST /api/orders/seed-demo (Load fresh sample demo orders for live presentation)
+  if (pathname === '/api/orders/seed-demo' && method === 'POST') {
+    try {
+      insertDemoOrders();
+      const orders = getAllOrders();
+      broadcastEvent('order_created', { summary: '✨ Loaded 3 fresh sample catering orders' });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, orders, message: '✨ Loaded 3 fresh sample catering orders!' }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
   // DELETE /api/orders/:id (Delete / Cancel an order)
   const deleteOrderMatch = pathname.match(/^\/api\/orders\/([^\/]+)$/);
   if (deleteOrderMatch && method === 'DELETE') {
@@ -1115,28 +1168,6 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ success: true, deletedId: orderId }));
     } catch (err) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: err.message }));
-    }
-    return;
-  }
-
-  // POST /api/orders/clear-all (Wipe all orders from KDS to start completely fresh)
-  if ((pathname === '/api/orders/clear-all' && method === 'POST') || (pathname === '/api/orders' && method === 'DELETE')) {
-    try {
-      const orderCount = db.prepare('SELECT COUNT(*) as count FROM orders').get().count;
-      db.prepare('DELETE FROM order_items').run();
-      db.prepare('DELETE FROM order_activity_logs').run();
-      db.prepare('DELETE FROM orders').run();
-
-      broadcastEvent('orders_cleared', {
-        clearedAt: new Date().toISOString(),
-        count: orderCount
-      });
-
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, count: orderCount, message: `Cleared ${orderCount} orders from KDS.` }));
-    } catch (err) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err.message }));
     }
     return;

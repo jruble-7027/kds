@@ -225,6 +225,14 @@
       const res = await fetch('/api/orders');
       if (!res.ok) throw new Error('Failed to load orders');
       orders = await res.json();
+      if (currentView === 'kitchen' && currentFilter === 'today') {
+        const now = new Date();
+        const activeOrders = orders.filter(o => o.status !== 'completed');
+        const todayOrders = activeOrders.filter(o => isSameCalendarDay(new Date(o.pickup_time), now));
+        if (todayOrders.length === 0 && activeOrders.length > 0) {
+          setActiveFilterTab('all');
+        }
+      }
       renderOrders();
     } catch (err) {
       console.error('Error fetching orders:', err);
@@ -760,6 +768,29 @@
     }
   }
 
+  // Load 3 Fresh Sample Demo Orders for Live Presentation
+  async function seedDemoOrders() {
+    try {
+      const res = await fetch('/api/orders/seed-demo', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        if (Array.isArray(data.orders)) {
+          orders = data.orders;
+        } else {
+          await fetchOrders();
+        }
+        setActiveFilterTab('all');
+        renderOrders();
+        showToast(data.message || '✨ Loaded 3 fresh sample catering orders!');
+      } else {
+        alert(data.error || 'Failed to load demo orders');
+      }
+    } catch (err) {
+      console.error('Failed to seed demo orders:', err);
+      alert('Network error while loading demo orders.');
+    }
+  }
+
   // --- QUICK-ADD / EMERGENCY MODIFICATION MODAL (FULL MENU PICKER + QUANTITY) ---
   let quickModActiveCategory = 'All';
   let quickModSearchTerm = '';
@@ -1276,6 +1307,8 @@
       showToast(data.summary || 'New Catering Order Booked');
       if (data.order) {
         updateOrderInList(data.order);
+      } else {
+        fetchOrders();
       }
     });
 
@@ -1317,17 +1350,19 @@
 
   function switchView(view) {
     currentView = view;
+    const now = new Date();
+    const hasTodayOrders = orders.some(o => o.status !== 'completed' && isSameCalendarDay(new Date(o.pickup_time), now));
     if (view === 'kitchen') {
       document.body.classList.add('kitchen-mode');
       deskViewBtn.classList.remove('active');
       kitchenViewBtn.classList.add('active', 'kitchen-active');
-      document.title = '🐔 CFA Kitchen Touch Display (KDS)';
-      setActiveFilterTab('today');
+      document.title = '🍳 Kitchen Touch Display (KDS)';
+      setActiveFilterTab(hasTodayOrders ? 'today' : 'all');
     } else {
       document.body.classList.remove('kitchen-mode');
       kitchenViewBtn.classList.remove('active', 'kitchen-active');
       deskViewBtn.classList.add('active');
-      document.title = '🐔 CFA Catering Portal & Order Desk';
+      document.title = '📋 Catering Portal & Order Desk';
       setActiveFilterTab('all');
     }
     renderOrders();
@@ -1336,14 +1371,20 @@
   // --- IP / NETWORK DISCOVERY ---
   async function loadNetworkInfo() {
     try {
+      const ipTextEl = document.getElementById('local-ip-text');
+      const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!isLocalhost) {
+        if (ipTextEl) {
+          ipTextEl.innerHTML = `📱 <strong>Connect Kitchen Tablet:</strong> Open <code>${window.location.origin}?view=kitchen</code> on any touchscreen or tablet`;
+        }
+        return;
+      }
       const res = await fetch('/api/network-info');
       if (!res.ok) return;
       const data = await res.json();
-      if (data.localAddresses && data.localAddresses.length > 0) {
+      if (data.localAddresses && data.localAddresses.length > 0 && ipTextEl) {
         const ip = data.localAddresses[0].address;
-        localIpBanner.innerHTML = `
-          <span>📱 <strong>Connect Kitchen Tablet:</strong> Open <code>http://${ip}:${data.port}?view=kitchen</code> on any touchscreen or iPad</span>
-        `;
+        ipTextEl.innerHTML = `📱 <strong>Connect Kitchen Tablet:</strong> Open <code>http://${ip}:${data.port}?view=kitchen</code> on any touchscreen or tablet`;
       }
     } catch {}
   }
@@ -1461,6 +1502,7 @@
     setOrderStatus,
     deleteOrder,
     clearAllOrders,
+    seedDemoOrders,
     toggleFocusOrder,
     openQuickModModal,
     openNewOrderModal,

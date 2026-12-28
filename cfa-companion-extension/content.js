@@ -80,6 +80,13 @@
           });
           const data = await r.json();
           if (r.ok) return { ok: true, data };
+        } else if (message.type === 'KDS_CLEAR_ALL') {
+          const r = await fetch(`${base}/api/orders/clear-all`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders }
+          });
+          const data = await r.json();
+          if (r.ok) return { ok: true, data };
         }
       } catch (err) {}
     }
@@ -116,9 +123,22 @@
       // Format 2: "November 6, 6:30 am" or "Nov 19, 6:15 pm" or "Nov 19 6:15 pm"
       const wordMatch = cleaned.match(/^([A-Za-z]+\s+\d{1,2})(?:,?\s*(\d{4}))?,?\s*(\d{1,2}:\d{2}\s*[ap]m)$/i);
       if (wordMatch) {
-        const year = wordMatch[2] || currentYear;
-        const parsed = new Date(`${wordMatch[1]}, ${year} ${wordMatch[3]}`);
-        if (!isNaN(parsed.getTime())) return parsed.toISOString();
+        const hasExplicitYear = Boolean(wordMatch[2]);
+        const year = wordMatch[2] ? Number(wordMatch[2]) : currentYear;
+        let parsed = new Date(`${wordMatch[1]}, ${year} ${wordMatch[3]}`);
+        if (!isNaN(parsed.getTime())) {
+          if (!hasExplicitYear) {
+            const diffDays = (parsed.getTime() - Date.now()) / (1000 * 3600 * 24);
+            if (diffDays < -60) {
+              // Year rollover: e.g. in late December viewing an upcoming January/February order for next year
+              parsed = new Date(`${wordMatch[1]}, ${year + 1} ${wordMatch[3]}`);
+            } else if (diffDays > 300) {
+              // e.g. in early January viewing a recent late-December order from last year
+              parsed = new Date(`${wordMatch[1]}, ${year - 1} ${wordMatch[3]}`);
+            }
+          }
+          return parsed.toISOString();
+        }
       }
 
       const fallback = new Date(dateStr);
