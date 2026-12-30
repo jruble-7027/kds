@@ -337,14 +337,13 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  animation: pulse-button 1.5s infinite;
-  box-shadow: 0 0 12px rgba(220, 38, 38, 0.5);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+  transition: background 0.15s ease, transform 0.1s ease;
 }
 
-@keyframes pulse-button {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.03); box-shadow: 0 0 16px rgba(220, 38, 38, 0.8); }
-  100% { transform: scale(1); }
+.btn-alert-pulse:hover {
+  background: #B91C1C;
+  transform: translateY(-1px);
 }
 
 /* Main Container */
