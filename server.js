@@ -1062,10 +1062,11 @@ const server = http.createServer(async (req, res) => {
         } else if (currentOrd.status === 'packing') {
           // Preserve manual Packing stage until 100% complete
           nextOrdStatus = 'packing';
-        } else if (anyProgressNow && currentOrd.status === 'new') {
+        } else if (anyProgressNow) {
           nextOrdStatus = 'in_prep';
-        } else if (!allChecked && currentOrd.status === 'ready') {
-          nextOrdStatus = anyProgressNow ? 'in_prep' : 'new';
+        } else {
+          // Nothing checked or partially prepped left — return cleanly to Queued ('new')
+          nextOrdStatus = 'new';
         }
       }
 

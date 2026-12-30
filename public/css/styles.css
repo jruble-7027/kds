@@ -2324,9 +2324,9 @@ body.kitchen-mode .staff-login-btn.signed-in {
 }
 
 .card-header .order-num {
-  font-size: 0.96rem;
+  font-size: 0.88rem;
   font-weight: 900;
-  letter-spacing: 0.1px;
+  letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
