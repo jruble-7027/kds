@@ -1703,6 +1703,237 @@ body.kitchen-mode .archive-outreach-bar span {
   color: #F8FAFC !important;
 }
 
+/* =========================================================================
+   FOOD PREP JOURNEY (4-Step Bar + Partial Quantity Progress & Bump Buttons)
+   ========================================================================= */
+.prep-journey-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  gap: 4px;
+}
+
+.journey-step {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94A3B8;
+  white-space: nowrap;
+}
+
+.journey-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #E2E8F0;
+  color: #64748B;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.journey-step.active {
+  color: #B45309;
+}
+
+.journey-step.active .journey-dot {
+  background: #F59E0B;
+  color: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.journey-step.done {
+  color: #047857;
+}
+
+.journey-step.done .journey-dot {
+  background: #10B981;
+  color: #FFFFFF;
+}
+
+.journey-line {
+  flex: 1;
+  height: 2px;
+  background: #E2E8F0;
+  min-width: 8px;
+}
+
+.item-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.item-main-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.item-row.partial-prep {
+  background: #FFFBEB;
+  border-color: #FCD34D;
+}
+
+.item-row.partial-prep .touch-checkbox {
+  border-color: #F59E0B;
+  background: #FEF3C7;
+  color: #B45309;
+  font-size: 1rem;
+}
+
+.partial-left-text {
+  color: #B45309;
+}
+
+.item-qty-badge.partial {
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #F59E0B;
+  cursor: pointer;
+}
+
+.item-prep-journey {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.item-prep-track {
+  width: 100%;
+  height: 8px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.item-prep-fill {
+  height: 100%;
+  background: #94A3B8;
+  border-radius: 999px;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.item-prep-fill.partial {
+  background: linear-gradient(90deg, #F59E0B 0%, #D97706 100%);
+}
+
+.item-prep-fill.complete {
+  background: linear-gradient(90deg, #10B981 0%, #059669 100%);
+}
+
+.item-prep-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prep-bump-btn {
+  flex: 1;
+  min-width: 48px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.prep-bump-btn:hover:not(:disabled) {
+  background: #FEF3C7;
+  border-color: #F59E0B;
+  color: #92400E;
+}
+
+.prep-bump-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.prep-bump-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.prep-bump-btn.undo {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+  flex: 0.8;
+}
+
+.prep-bump-btn.set {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+  flex: 0.9;
+}
+
+/* Dark Kitchen KDS Mode overrides */
+body.kitchen-mode .prep-journey-bar {
+  background: #0F172A;
+  border-bottom-color: #334155;
+}
+
+body.kitchen-mode .journey-line {
+  background: #334155;
+}
+
+body.kitchen-mode .journey-dot {
+  background: #334155;
+  color: #94A3B8;
+}
+
+body.kitchen-mode .item-row.partial-prep {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: #F59E0B;
+}
+
+body.kitchen-mode .partial-left-text {
+  color: #FCD34D;
+}
+
+body.kitchen-mode .item-prep-track {
+  background: #334155;
+}
+
+body.kitchen-mode .prep-bump-btn {
+  background: #1E293B;
+  border-color: #475569;
+  color: #F8FAFC;
+}
+
+body.kitchen-mode .prep-bump-btn:hover:not(:disabled) {
+  background: #B45309;
+  border-color: #F59E0B;
+  color: #FFFFFF;
+}
+
+body.kitchen-mode .prep-bump-btn.undo {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #EF4444;
+  color: #FCA5A5;
+}
+
+body.kitchen-mode .prep-bump-btn.set {
+  background: #3B82F6;
+  border-color: #3B82F6;
+  color: #FFFFFF;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {

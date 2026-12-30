@@ -63,6 +63,7 @@ db.exec(`
     name TEXT NOT NULL,
     category TEXT DEFAULT 'General',
     quantity INTEGER NOT NULL DEFAULT 1,
+    quantity_ready INTEGER DEFAULT 0,
     unit TEXT DEFAULT 'count',
     notes TEXT,
     is_verified INTEGER DEFAULT 0,
@@ -91,6 +92,9 @@ try {
 } catch (e) {}
 try {
   db.exec("ALTER TABLE orders ADD COLUMN is_new_unseen INTEGER DEFAULT 0;");
+} catch (e) {}
+try {
+  db.exec("ALTER TABLE order_items ADD COLUMN quantity_ready INTEGER DEFAULT 0;");
 } catch (e) {}
 
 function insertDemoOrders() {
@@ -661,15 +665,34 @@ const server = http.createServer(async (req, res) => {
 
         if (validIncomingItems.length > 0) {
           if (data.sync_mode === 'sync' && !data.flash_kitchen) {
+            // Preserve night/previous shift prep progress (quantity_ready & verified state) across CMT re-syncs!
+            const prevItems = db.prepare("SELECT name, quantity_ready, is_verified, verified_at, verified_by FROM order_items WHERE order_id = ? AND is_recently_added = 0").all(existing.id);
+            const prevMap = new Map();
+            for (const p of prevItems) {
+              prevMap.set((p.name || '').trim().toLowerCase(), p);
+            }
+
             // Cleanly replace base Food & Menu items from Order Summary while keeping manual Quick-Add items
             db.prepare("DELETE FROM order_items WHERE order_id = ? AND is_recently_added = 0").run(existing.id);
             for (const it of validIncomingItems) {
+              const cleanName = it.name.trim();
+              const nextQty = Number(it.quantity) || 1;
+              const prev = prevMap.get(cleanName.toLowerCase());
+              const carriedReady = prev
+                ? Math.min(nextQty, prev.is_verified ? nextQty : (Number(prev.quantity_ready) || 0))
+                : 0;
+              const carriedVerified = carriedReady >= nextQty && nextQty > 0 ? 1 : 0;
+
               db.prepare(`
-                INSERT INTO order_items (id, order_id, name, category, quantity, unit, notes, is_recently_added, added_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                INSERT INTO order_items (id, order_id, name, category, quantity, quantity_ready, unit, notes, is_verified, verified_at, verified_by, is_recently_added, added_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
               `).run(
-                'item-' + crypto.randomUUID().slice(0, 8), existing.id, it.name.trim(), it.category || 'Food & Menu',
-                Number(it.quantity) || 1, it.unit || 'count', it.notes || '', now, now
+                'item-' + crypto.randomUUID().slice(0, 8), existing.id, cleanName, it.category || 'Food & Menu',
+                nextQty, carriedReady, it.unit || 'count', it.notes || '',
+                carriedVerified,
+                carriedVerified && prev ? prev.verified_at : null,
+                carriedVerified && prev ? prev.verified_by : null,
+                now, now
               );
             }
           } else {
@@ -989,26 +1012,30 @@ const server = http.createServer(async (req, res) => {
       }
 
       const newVerified = item.is_verified ? 0 : 1;
+      const newReady = newVerified ? (Number(item.quantity) || 1) : 0;
       const verifiedBy = newVerified ? (data.verified_by || 'Kitchen Chef (Touch)') : null;
       const verifiedAt = newVerified ? now : null;
 
       db.prepare(`
         UPDATE order_items
-        SET is_verified = ?, verified_by = ?, verified_at = ?
+        SET is_verified = ?, quantity_ready = ?, verified_by = ?, verified_at = ?
         WHERE id = ?
-      `).run(newVerified, verifiedBy, verifiedAt, itemId);
+      `).run(newVerified, newReady, verifiedBy, verifiedAt, itemId);
 
       // Check if all items in order are verified, auto-advance 'new' -> 'in_prep' -> 'ready'
-      const allItems = db.prepare('SELECT is_verified FROM order_items WHERE order_id = ?').all(item.order_id);
+      const allItems = db.prepare('SELECT quantity, quantity_ready, is_verified FROM order_items WHERE order_id = ?').all(item.order_id);
       const verifiedCountNow = allItems.filter(i => i.is_verified === 1).length;
+      const anyProgressNow = allItems.some(i => i.is_verified === 1 || (Number(i.quantity_ready) || 0) > 0);
       const allChecked = allItems.length > 0 && verifiedCountNow === allItems.length;
       const currentOrd = db.prepare('SELECT status FROM orders WHERE id = ?').get(item.order_id);
       let nextOrdStatus = currentOrd ? currentOrd.status : 'new';
       if (currentOrd && ['new', 'in_prep', 'ready'].includes(currentOrd.status)) {
         if (allChecked) {
           nextOrdStatus = 'ready';
-        } else if (verifiedCountNow > 0 && currentOrd.status === 'new') {
+        } else if (anyProgressNow && currentOrd.status === 'new') {
           nextOrdStatus = 'in_prep';
+        } else if (!allChecked && currentOrd.status === 'ready') {
+          nextOrdStatus = anyProgressNow ? 'in_prep' : 'new';
         }
       }
 
@@ -1029,13 +1056,105 @@ const server = http.createServer(async (req, res) => {
       broadcastEvent('item_verified', {
         itemId,
         isVerified: newVerified,
+        quantityReady: newReady,
         allChecked,
         orderId: item.order_id,
         updatedOrder
       });
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, item: { ...item, is_verified: newVerified }, order: updatedOrder }));
+      res.end(JSON.stringify({ success: true, item: { ...item, is_verified: newVerified, quantity_ready: newReady }, order: updatedOrder }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // PATCH /api/items/:itemId/progress (Food Prep Journey: e.g. 300 / 500 sandwiches ready)
+  const progressMatch = pathname.match(/^\/api\/items\/([^\/]+)\/progress$/);
+  if (progressMatch && method === 'PATCH') {
+    try {
+      const itemId = progressMatch[1];
+      const data = await parseJsonBody(req);
+      const now = new Date().toISOString();
+
+      const item = db.prepare('SELECT * FROM order_items WHERE id = ?').get(itemId);
+      if (!item) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Item not found' }));
+        return;
+      }
+
+      const totalQty = Math.max(1, Number(item.quantity) || 1);
+      const currentReady = item.is_verified ? totalQty : Math.max(0, Number(item.quantity_ready) || 0);
+      let nextReady = currentReady;
+      if (data.quantity_ready !== undefined && data.quantity_ready !== null && data.quantity_ready !== '') {
+        nextReady = Math.round(Number(data.quantity_ready));
+      } else if (data.delta !== undefined) {
+        nextReady = currentReady + Math.round(Number(data.delta));
+      }
+      if (isNaN(nextReady)) nextReady = currentReady;
+      nextReady = Math.max(0, Math.min(totalQty, nextReady));
+
+      const isComplete = nextReady >= totalQty ? 1 : 0;
+      const updatedBy = data.updated_by || 'Kitchen Chef (Touch)';
+      const verifiedAt = isComplete ? now : null;
+      const verifiedBy = isComplete ? updatedBy : null;
+
+      db.prepare(`
+        UPDATE order_items
+        SET quantity_ready = ?, is_verified = ?, verified_at = ?, verified_by = ?
+        WHERE id = ?
+      `).run(nextReady, isComplete, verifiedAt, verifiedBy, itemId);
+
+      // Auto-advance order journey status based on prep progress
+      const allItems = db.prepare('SELECT quantity, quantity_ready, is_verified FROM order_items WHERE order_id = ?').all(item.order_id);
+      const allComplete = allItems.length > 0 && allItems.every(i => i.is_verified === 1);
+      const anyProgress = allItems.some(i => i.is_verified === 1 || (Number(i.quantity_ready) || 0) > 0);
+      const currentOrd = db.prepare('SELECT status FROM orders WHERE id = ?').get(item.order_id);
+      let nextOrdStatus = currentOrd ? currentOrd.status : 'new';
+      if (currentOrd && ['new', 'in_prep', 'ready'].includes(currentOrd.status)) {
+        if (allComplete) {
+          nextOrdStatus = 'ready';
+        } else if (anyProgress) {
+          nextOrdStatus = 'in_prep';
+        } else {
+          nextOrdStatus = 'new';
+        }
+      }
+
+      db.prepare('UPDATE orders SET status = ?, is_new_unseen = 0, updated_at = ? WHERE id = ?').run(nextOrdStatus, now, item.order_id);
+
+      const remaining = totalQty - nextReady;
+      const logDesc = isComplete
+        ? `✓ Prep Complete: ${nextReady}/${totalQty} ${item.name}`
+        : `🔄 Prep Progress: ${nextReady}/${totalQty} ${item.name} (${remaining} left)`;
+
+      db.prepare(`
+        INSERT INTO order_activity_logs (id, order_id, action, description, performed_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(
+        'log-' + crypto.randomUUID().slice(0, 8), item.order_id, 'item_progress',
+        logDesc, updatedBy, now
+      );
+
+      const updatedOrder = getFullOrder(item.order_id);
+      broadcastEvent('item_progress', {
+        itemId,
+        quantityReady: nextReady,
+        quantity: totalQty,
+        isVerified: isComplete,
+        orderId: item.order_id,
+        updatedOrder
+      });
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        success: true,
+        item: { ...item, quantity_ready: nextReady, is_verified: isComplete },
+        order: updatedOrder
+      }));
     } catch (err) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err.message }));

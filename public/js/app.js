@@ -248,6 +248,7 @@
       return diffMs > -600000 && diffMs <= 45 * 60000;
     });
     const prepOrders = orders.filter(o => o.status === 'new' || o.status === 'in_prep');
+    const inProgressOrders = orders.filter(o => isOrderInProgress(o));
     const readyOrders = orders.filter(o => o.status === 'ready');
     const completedOrders = orders.filter(o => o.status === 'completed');
 
@@ -259,8 +260,24 @@
     setEl('count-today', todayOrders.length);
     setEl('count-due_soon', dueSoonOrders.length);
     setEl('count-prep', prepOrders.length);
+    setEl('count-in_progress', inProgressOrders.length);
     setEl('count-ready', readyOrders.length);
     setEl('count-completed', completedOrders.length);
+  }
+
+  function getItemReadyQty(item) {
+    const total = Math.max(1, Number(item.quantity) || 1);
+    if (item.is_verified === 1) return total;
+    return Math.max(0, Math.min(total, Number(item.quantity_ready) || 0));
+  }
+
+  function isOrderInProgress(order) {
+    if (!order || order.status === 'completed' || order.status === 'cancelled' || order.status === 'error') return false;
+    const items = Array.isArray(order.items) ? order.items : [];
+    if (items.length === 0) return false;
+    const anyStarted = items.some(i => getItemReadyQty(i) > 0);
+    const anyRemaining = items.some(i => getItemReadyQty(i) < Math.max(1, Number(i.quantity) || 1));
+    return anyStarted && anyRemaining;
   }
 
   function populateArchiveMonthFilter() {
@@ -313,6 +330,7 @@
         return order.status !== 'completed' && diffMs > -600000 && diffMs <= 45 * 60000;
       }
       if (currentFilter === 'prep') return order.status === 'new' || order.status === 'in_prep';
+      if (currentFilter === 'in_progress') return isOrderInProgress(order);
       if (currentFilter === 'ready') return order.status === 'ready';
       if (currentFilter === 'completed') {
         if (order.status !== 'completed') return false;
@@ -441,43 +459,104 @@
 
     const timing = getCountdownStatus(order.pickup_time);
     const statusMeta = getStatusMeta(order.status, order.payment_status);
-    const verifiedCount = order.items ? order.items.filter(i => i.is_verified === 1).length : 0;
-    const totalCount = order.items ? order.items.length : 0;
-    const progressPercent = totalCount > 0 ? Math.round((verifiedCount / totalCount) * 100) : 0;
+    const orderItems = Array.isArray(order.items) ? order.items : [];
+    const totalCount = orderItems.length;
+    const verifiedCount = orderItems.filter(i => i.is_verified === 1).length;
+    const totalUnits = orderItems.reduce((sum, i) => sum + Math.max(1, Number(i.quantity) || 1), 0);
+    const readyUnits = orderItems.reduce((sum, i) => sum + getItemReadyQty(i), 0);
+    const progressPercent = totalUnits > 0 ? Math.round((readyUnits / totalUnits) * 100) : 0;
     const allPacked = totalCount > 0 && verifiedCount === totalCount;
+    const hasPartialPrep = orderItems.some(i => {
+      const q = Math.max(1, Number(i.quantity) || 1);
+      const r = getItemReadyQty(i);
+      return r > 0 && r < q;
+    });
     const packedLabel = totalCount === 0
       ? 'No Items Yet'
       : allPacked
-      ? `✅ All ${totalCount} Packed`
+      ? `✅ All ${totalCount} Ready`
+      : hasPartialPrep
+      ? `🔄 ${progressPercent}% • ${readyUnits}/${totalUnits} Ready`
       : `📦 ${verifiedCount} / ${totalCount} Packed`;
 
+    // 4-step Prep Journey stage (hidden on completed/cancelled/error orders)
+    let journeyHtml = '';
+    if (!['completed', 'cancelled', 'error'].includes(order.status) && totalCount > 0) {
+      const stageIdx = allPacked || order.status === 'ready'
+        ? 3
+        : progressPercent >= 75
+        ? 2
+        : (readyUnits > 0 || order.status === 'in_prep')
+        ? 1
+        : 0;
+      const stages = ['Queued', 'In Prep', 'Packing', 'Ready'];
+      journeyHtml = `
+        <div class="prep-journey-bar" title="Live Food Prep Journey">
+          ${stages.map((label, idx) => `
+            <div class="journey-step ${idx < stageIdx ? 'done' : idx === stageIdx ? 'active' : ''}">
+              <span class="journey-dot">${idx < stageIdx ? '✓' : idx + 1}</span>
+              <span class="journey-label">${label}</span>
+            </div>
+          `).join('<div class="journey-line"></div>')}
+        </div>
+      `;
+    }
+
     let itemsHtml = '';
-    if (order.items && order.items.length > 0) {
-      itemsHtml = order.items.map(item => `
-        <div class="item-row ${item.is_verified ? 'verified' : ''} ${item.is_recently_added ? 'recently-added' : ''}"
+    if (orderItems.length > 0) {
+      itemsHtml = orderItems.map(item => {
+        const totalQty = Math.max(1, Number(item.quantity) || 1);
+        const readyQty = getItemReadyQty(item);
+        const remainingQty = Math.max(0, totalQty - readyQty);
+        const pct = Math.round((readyQty / totalQty) * 100);
+        const showStepper = totalQty >= 10 || (readyQty > 0 && readyQty < totalQty);
+        const isPartial = readyQty > 0 && readyQty < totalQty;
+        const steps = totalQty >= 100 ? [25, 50, 100] : [1, 5, 10];
+        const undoStep = totalQty >= 100 ? -25 : -5;
+
+        return `
+        <div class="item-row ${item.is_verified ? 'verified' : ''} ${isPartial ? 'partial-prep' : ''} ${item.is_recently_added ? 'recently-added' : ''}"
              data-item-id="${item.id}"
              onclick="window.CFA_APP.toggleItemVerify('${item.id}', event)">
-          <div class="item-left">
-            <div class="touch-checkbox" title="Tap to mark verified">
-              ${item.is_verified ? '✓' : ''}
+          <div class="item-main-line">
+            <div class="item-left">
+              <div class="touch-checkbox" title="Tap to mark all done">
+                ${item.is_verified ? '✓' : isPartial ? '◔' : ''}
+              </div>
+              <div class="item-info">
+                <div class="item-name">
+                  ${escapeHtml(item.name)}
+                  ${item.is_recently_added ? '<span class="new-badge">⚡ NEW ADDITION</span>' : ''}
+                </div>
+                <div class="item-meta">
+                  ${escapeHtml(item.category || 'General')}
+                  ${isPartial ? ` • <strong class="partial-left-text">${remainingQty} left to prep</strong>` : ''}
+                  ${item.is_verified && item.verified_by ? ` • Ready by ${escapeHtml(item.verified_by)}` : ''}
+                  ${item.notes ? ` • <em>${escapeHtml(item.notes)}</em>` : ''}
+                </div>
+              </div>
             </div>
-            <div class="item-info">
-              <div class="item-name">
-                ${escapeHtml(item.name)}
-                ${item.is_recently_added ? '<span class="new-badge">⚡ NEW ADDITION</span>' : ''}
-              </div>
-              <div class="item-meta">
-                ${escapeHtml(item.category || 'General')}
-                ${item.is_verified && item.verified_by ? ` • Packed by ${escapeHtml(item.verified_by)}` : ''}
-                ${item.notes ? ` • <em>${escapeHtml(item.notes)}</em>` : ''}
-              </div>
+            <div class="item-qty-badge ${isPartial ? 'partial' : ''}"
+                 title="${showStepper ? 'Tap to enter exact count ready' : ''}"
+                 ${showStepper ? `onclick="window.CFA_APP.promptItemProgress('${item.id}', ${totalQty}, ${readyQty}, '${escapeHtml(item.name).replace(/'/g, "\\'")}', event)"` : ''}>
+              ${showStepper ? `${readyQty} / ${totalQty}` : `${item.quantity} ${escapeHtml(item.unit || '')}`}
             </div>
           </div>
-          <div class="item-qty-badge">
-            ${item.quantity} ${escapeHtml(item.unit || '')}
-          </div>
+          ${showStepper ? `
+            <div class="item-prep-journey" onclick="event.stopPropagation()">
+              <div class="item-prep-track">
+                <div class="item-prep-fill ${item.is_verified ? 'complete' : isPartial ? 'partial' : ''}" style="width: ${pct}%;"></div>
+              </div>
+              <div class="item-prep-controls">
+                ${readyQty > 0 ? `<button type="button" class="prep-bump-btn undo" onclick="window.CFA_APP.updateItemProgress('${item.id}', { delta: ${undoStep} }, event)">${undoStep}</button>` : ''}
+                ${steps.map(s => `<button type="button" class="prep-bump-btn" ${item.is_verified ? 'disabled' : ''} onclick="window.CFA_APP.updateItemProgress('${item.id}', { delta: ${s} }, event)">+${s}</button>`).join('')}
+                <button type="button" class="prep-bump-btn set" onclick="window.CFA_APP.promptItemProgress('${item.id}', ${totalQty}, ${readyQty}, '${escapeHtml(item.name).replace(/'/g, "\\'")}', event)">Set #</button>
+              </div>
+            </div>
+          ` : ''}
         </div>
-      `).join('');
+      `;
+      }).join('');
     } else {
       itemsHtml = '<div style="padding: 12px; color: #94A3B8; text-align: center;">No items added yet</div>';
     }
@@ -549,6 +628,8 @@
       <div class="card-progress-bar">
         <div class="card-progress-fill" style="width: ${progressPercent}%;"></div>
       </div>
+
+      ${journeyHtml}
 
       ${order.special_notes ? `
         <div class="special-notes-box">
@@ -637,6 +718,40 @@
     } catch (err) {
       console.error('Error toggling item:', err);
     }
+  }
+
+  // Update partial Food Prep Journey count (e.g. 300 / 500 sandwiches ready)
+  async function updateItemProgress(itemId, body = {}, event) {
+    if (event) event.stopPropagation();
+    initAudio();
+    try {
+      const updatedBy = currentView === 'kitchen' ? 'Kitchen Touch Display' : 'Order Desk Coordinator';
+      const res = await fetch(`/api/items/${itemId}/progress`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, updated_by: updatedBy })
+      });
+      if (!res.ok) throw new Error('Progress update failed');
+      const data = await res.json();
+      if (data.order) {
+        updateOrderInList(data.order);
+      }
+    } catch (err) {
+      console.error('Error updating item progress:', err);
+    }
+  }
+
+  // Prompt chef/staff for an exact ready count (e.g. type "300" on a 500-sandwich order)
+  function promptItemProgress(itemId, totalQty, currentReady, itemName, event) {
+    if (event) event.stopPropagation();
+    const raw = window.prompt(
+      `How many "${itemName}" are ready?\n(Enter 0 to ${totalQty})`,
+      String(currentReady)
+    );
+    if (raw === null) return;
+    const val = parseInt(raw.trim(), 10);
+    if (isNaN(val)) return;
+    updateItemProgress(itemId, { quantity_ready: Math.max(0, Math.min(totalQty, val)) });
   }
 
   // Acknowledge flashing red alert (silences alarm and confirms kitchen saw it)
@@ -1301,6 +1416,13 @@
       }
     });
 
+    sseSource.addEventListener('item_progress', e => {
+      const data = JSON.parse(e.data);
+      if (data.updatedOrder) {
+        updateOrderInList(data.updatedOrder);
+      }
+    });
+
     sseSource.addEventListener('order_created', e => {
       const data = JSON.parse(e.data);
       playAlertChime('normal');
@@ -1494,6 +1616,8 @@
   // Expose global app API for inline button handlers
   window.CFA_APP = {
     toggleItemVerify,
+    updateItemProgress,
+    promptItemProgress,
     acknowledgeAlert,
     touchOrder,
     flagSelectedOrderStatus,
