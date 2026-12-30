@@ -2847,6 +2847,84 @@ body:not(.kitchen-mode) .item-row {
   border-color: #CBD5E1;
 }
 
+/* =========================================================================
+   KITCHEN KDS DARK-MODE LAYERED COLOR CONTRAST
+   ========================================================================= */
+body.kitchen-mode {
+  background: #0B111C;
+}
+
+body.kitchen-mode .app-header {
+  border-top: 3px solid #E5173F;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+body.kitchen-mode .header-top {
+  background: linear-gradient(90deg, #1E3A5F 0%, #172B47 100%);
+  border-bottom: 1px solid #2D4A6F;
+}
+
+body.kitchen-mode .header-subbar {
+  background: #141E2E;
+  border-bottom: 1px solid #334155;
+}
+
+body.kitchen-mode .order-card {
+  background: #1A2436;
+  border-color: #334155;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+}
+
+body.kitchen-mode .order-card .card-header {
+  background: #243247;
+  border-bottom: 1px solid #3B4E6B;
+}
+
+body.kitchen-mode .order-card.status-ready .card-header {
+  background: rgba(16, 185, 129, 0.2);
+  border-bottom-color: rgba(16, 185, 129, 0.45);
+}
+
+body.kitchen-mode .order-card.status-in_prep .card-header {
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom-color: rgba(245, 158, 11, 0.4);
+}
+
+body.kitchen-mode .order-card.status-packing .card-header {
+  background: rgba(59, 130, 246, 0.2);
+  border-bottom-color: rgba(59, 130, 246, 0.45);
+}
+
+body.kitchen-mode .card-header .order-num {
+  font-size: 0.86rem !important;
+  letter-spacing: 0 !important;
+}
+
+body.kitchen-mode .prep-journey-bar {
+  background: #131C2B;
+  border-bottom: 1px solid #334155;
+}
+
+body.kitchen-mode .card-footer {
+  background: #243247;
+  border-top: 1px solid #3B4E6B;
+}
+
+body.kitchen-mode .date-section-divider:not(.is-today) {
+  background: linear-gradient(90deg, #1E3A8A 0%, #1E293B 50%, #1E3A8A 100%) !important;
+  border-color: #60A5FA;
+  border-left: 5px solid #60A5FA;
+}
+
+body.kitchen-mode .date-section-divider:not(.is-today) .date-section-title {
+  color: #EFF6FF;
+}
+
+body.kitchen-mode .date-section-divider:not(.is-today) .date-section-badge {
+  background: #3B82F6 !important;
+  color: #FFFFFF !important;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {
