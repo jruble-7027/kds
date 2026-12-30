@@ -2105,6 +2105,213 @@ body.kitchen-mode .prep-bump-btn.set {
   font-weight: 600;
 }
 
+/* =========================================================================
+   STAFF PIN LOGIN & ADMIN STAFF MANAGEMENT
+   ========================================================================= */
+.staff-login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #F1F5F9;
+  color: #0F172A;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.staff-login-btn:hover {
+  background: #E2E8F0;
+}
+
+.staff-login-btn.signed-in {
+  background: #EFF6FF;
+  border-color: #60A5FA;
+  color: #1D4ED8;
+}
+
+body.kitchen-mode .staff-login-btn {
+  background: #1E293B;
+  border-color: #475569;
+  color: #F8FAFC;
+}
+
+body.kitchen-mode .staff-login-btn.signed-in {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #60A5FA;
+  color: #93C5FD;
+}
+
+.pin-modal-dialog {
+  max-width: 360px !important;
+}
+
+.pin-modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px !important;
+}
+
+.pin-subtitle {
+  font-size: 0.86rem;
+  color: #475569;
+  text-align: center;
+  margin: 0;
+}
+
+.pin-dots {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  min-height: 22px;
+}
+
+.pin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #94A3B8;
+  background: #FFFFFF;
+  transition: all 0.12s ease;
+}
+
+.pin-dot.filled {
+  background: #E5173F;
+  border-color: #E5173F;
+  transform: scale(1.12);
+}
+
+.pin-error {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+
+.pin-key {
+  height: 56px;
+  border-radius: 12px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.pin-key:hover {
+  background: #E2E8F0;
+}
+
+.pin-key:active {
+  transform: scale(0.95);
+  background: #CBD5E1;
+}
+
+.pin-key-util {
+  font-size: 0.92rem;
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.pin-actions-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+.pin-submit-btn {
+  flex: 1;
+  justify-content: center;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+}
+
+.admin-staff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-staff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.admin-staff-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: #0F172A;
+}
+
+.staff-role-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.staff-role-badge.role-admin {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+.staff-role-badge.role-manager {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.staff-role-badge.role-kitchen {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.admin-staff-del {
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  color: #B91C1C;
+  border-color: #FECACA;
+  background: #FEF2F2;
+  flex: 0 0 auto;
+}
+
+.admin-add-staff-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed #CBD5E1;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {

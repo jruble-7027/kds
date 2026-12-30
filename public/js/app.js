@@ -36,6 +36,219 @@
   const archiveMonthSelect = document.getElementById('archive-month-filter');
   const archiveTypeSelect = document.getElementById('archive-type-filter');
 
+  let activeStaffUser = null;
+  try {
+    const rawStaff = localStorage.getItem('cfa_kds_active_staff');
+    if (rawStaff) activeStaffUser = JSON.parse(rawStaff);
+  } catch (e) {}
+  let enteredPin = '';
+  let pendingAdminAfterLogin = false;
+
+  function getActiveActorName() {
+    if (activeStaffUser && activeStaffUser.name) {
+      return activeStaffUser.name;
+    }
+    return currentView === 'kitchen' ? 'Kitchen Display' : 'Order Desk';
+  }
+
+  function updateStaffHeaderPill() {
+    const btn = document.getElementById('staff-login-btn');
+    const lbl = document.getElementById('staff-login-label');
+    if (!btn || !lbl) return;
+    if (activeStaffUser && activeStaffUser.name) {
+      const roleTag = activeStaffUser.role === 'admin' ? 'Admin' : activeStaffUser.role === 'manager' ? 'Mgr' : 'Kitchen';
+      lbl.textContent = `👤 ${activeStaffUser.name} (${roleTag})`;
+      btn.classList.add('signed-in');
+    } else {
+      lbl.textContent = '👤 Sign In (PIN)';
+      btn.classList.remove('signed-in');
+    }
+  }
+
+  function renderPinDots() {
+    const dotsEl = document.getElementById('pin-dots');
+    if (!dotsEl) return;
+    const count = Math.max(4, enteredPin.length);
+    let html = '';
+    for (let i = 0; i < count; i++) {
+      html += `<span class="pin-dot ${i < enteredPin.length ? 'filled' : ''}"></span>`;
+    }
+    dotsEl.innerHTML = html;
+  }
+
+  function openPinModal(reasonMsg = '') {
+    const modal = document.getElementById('pin-login-modal');
+    const subtitle = document.getElementById('pin-modal-subtitle');
+    const errEl = document.getElementById('pin-error');
+    const signoutBtn = document.getElementById('pin-signout-btn');
+    if (!modal) return;
+    enteredPin = '';
+    renderPinDots();
+    if (errEl) errEl.style.display = 'none';
+    if (subtitle) {
+      subtitle.textContent = reasonMsg || (activeStaffUser
+        ? `Signed in as ${activeStaffUser.name}. Enter another PIN to switch users.`
+        : 'Enter your 4-6 digit PIN so your actions are logged by name.');
+    }
+    if (signoutBtn) {
+      signoutBtn.style.display = activeStaffUser ? 'inline-flex' : 'none';
+    }
+    modal.classList.add('open');
+  }
+
+  function pressPinDigit(d) {
+    if (enteredPin.length >= 6) return;
+    enteredPin += String(d);
+    const errEl = document.getElementById('pin-error');
+    if (errEl) errEl.style.display = 'none';
+    renderPinDots();
+    if (enteredPin.length === 4 && !pendingAdminAfterLogin) {
+      // Allow 4-digit auto-submit or pressing Sign In (we auto-submit cleanly via explicit button too)
+    }
+  }
+
+  function backspacePinDigit() {
+    enteredPin = enteredPin.slice(0, -1);
+    renderPinDots();
+  }
+
+  function clearPinEntry() {
+    enteredPin = '';
+    renderPinDots();
+  }
+
+  async function submitPinLogin() {
+    const errEl = document.getElementById('pin-error');
+    if (enteredPin.length < 4) {
+      if (errEl) {
+        errEl.textContent = 'Enter at least 4 digits.';
+        errEl.style.display = 'block';
+      }
+      return;
+    }
+    try {
+      const res = await fetch('/api/staff/verify-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: enteredPin })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        enteredPin = '';
+        renderPinDots();
+        if (errEl) {
+          errEl.textContent = data.error || 'Invalid PIN. Please try again.';
+          errEl.style.display = 'block';
+        }
+        return;
+      }
+      activeStaffUser = data.user;
+      localStorage.setItem('cfa_kds_active_staff', JSON.stringify(activeStaffUser));
+      updateStaffHeaderPill();
+      const modal = document.getElementById('pin-login-modal');
+      if (modal) modal.classList.remove('open');
+      showToast(`✓ Signed in as ${activeStaffUser.name} (${activeStaffUser.role})`);
+      if (pendingAdminAfterLogin) {
+        pendingAdminAfterLogin = false;
+        if (activeStaffUser.role === 'admin') {
+          switchView('admin');
+        } else {
+          showToast('Admin access requires an Administrator PIN.', true);
+        }
+      }
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = 'Network error verifying PIN.';
+        errEl.style.display = 'block';
+      }
+    }
+  }
+
+  function signOutStaff() {
+    activeStaffUser = null;
+    localStorage.removeItem('cfa_kds_active_staff');
+    updateStaffHeaderPill();
+    const modal = document.getElementById('pin-login-modal');
+    if (modal) modal.classList.remove('open');
+    showToast('Signed out');
+    if (currentView === 'admin') {
+      switchView('desk');
+    }
+  }
+
+  async function loadStaffList() {
+    const listEl = document.getElementById('admin-staff-list');
+    if (!listEl) return;
+    try {
+      const res = await fetch('/api/staff');
+      if (!res.ok) return;
+      const staff = await res.json();
+      if (!Array.isArray(staff) || staff.length === 0) {
+        listEl.innerHTML = '<div style="font-size:0.84rem; color:#64748B;">No staff accounts yet.</div>';
+        return;
+      }
+      listEl.innerHTML = staff.map(u => {
+        const badgeCls = u.role === 'admin' ? 'role-admin' : u.role === 'manager' ? 'role-manager' : 'role-kitchen';
+        const roleLabel = u.role === 'admin' ? 'Admin' : u.role === 'manager' ? 'Manager' : 'Kitchen';
+        return `
+          <div class="admin-staff-row">
+            <div class="admin-staff-info">
+              <strong>${escapeHtml(u.name)}</strong>
+              <span class="staff-role-badge ${badgeCls}">${roleLabel}</span>
+            </div>
+            <button type="button" class="btn-card-action admin-staff-del" onclick="window.CFA_APP.removeStaffUser('${u.id}', '${escapeHtml(u.name).replace(/'/g, "\\'")}')">Remove</button>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '<div style="font-size:0.84rem; color:#DC2626;">Could not load staff list.</div>';
+    }
+  }
+
+  async function submitNewStaff(event) {
+    if (event) event.preventDefault();
+    const nameEl = document.getElementById('staff-new-name');
+    const pinEl = document.getElementById('staff-new-pin');
+    const roleEl = document.getElementById('staff-new-role');
+    const name = (nameEl?.value || '').trim();
+    const pin = (pinEl?.value || '').trim();
+    const role = roleEl?.value || 'kitchen';
+    try {
+      const res = await fetch('/api/staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, pin, role })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'Could not add staff member.');
+        return;
+      }
+      nameEl.value = '';
+      pinEl.value = '';
+      showToast(`✓ Added ${data.user.name} (${data.user.role})`);
+      loadStaffList();
+    } catch (e) {
+      alert('Network error adding staff member.');
+    }
+  }
+
+  async function removeStaffUser(userId, userName) {
+    if (!window.confirm(`Remove staff member "${userName}"?`)) return;
+    try {
+      const res = await fetch(`/api/staff/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'Could not remove staff member.');
+        return;
+      }
+      showToast(`Removed ${userName}`);
+      loadStaffList();
+    } catch (e) {
+      alert('Network error removing staff member.');
+    }
+  }
+
   // --- AUDIO SYNTHESIZER (Web Audio API) ---
   // Generates a crisp, warm Chick-fil-A kitchen notification bell/chime
   function initAudio() {
@@ -693,7 +906,7 @@
     initAudio();
 
     try {
-      const chefName = currentView === 'kitchen' ? 'Kitchen Touch Display' : 'Order Desk Coordinator';
+      const chefName = getActiveActorName();
       const res = await fetch(`/api/items/${itemId}/verify`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -728,7 +941,7 @@
     if (event) event.stopPropagation();
     initAudio();
     try {
-      const updatedBy = currentView === 'kitchen' ? 'Kitchen Touch Display' : 'Order Desk Coordinator';
+      const updatedBy = getActiveActorName();
       const res = await fetch(`/api/items/${itemId}/progress`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -763,7 +976,7 @@
     initAudio();
 
     try {
-      const chefName = currentView === 'kitchen' ? 'Kitchen Touch Display' : 'Order Desk';
+      const chefName = getActiveActorName();
       const res = await fetch(`/api/orders/${orderId}/acknowledge-alert`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -820,7 +1033,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status,
-          changed_by: currentView === 'kitchen' ? 'Kitchen Display' : 'Order Desk'
+          changed_by: getActiveActorName()
         })
       });
       if (!res.ok) throw new Error('Failed to update status');
@@ -1057,7 +1270,7 @@
       ],
       custom_note: note,
       urgency: isUrgent ? 'urgent' : 'normal',
-      submitted_by: 'Order Desk (Sarah)'
+      submitted_by: getActiveActorName()
     };
 
     try {
@@ -1324,7 +1537,7 @@
       guest_count,
       special_notes,
       items: newOrderSelectedItems,
-      created_by: 'Order Desk (Sarah)'
+      created_by: getActiveActorName()
     };
 
     try {
@@ -1482,6 +1695,11 @@
     if (adminViewBtn) adminViewBtn.classList.remove('active');
 
     if (view === 'admin') {
+      if (!activeStaffUser || activeStaffUser.role !== 'admin') {
+        pendingAdminAfterLogin = true;
+        openPinModal('Enter an Administrator PIN to open Admin settings.');
+        return;
+      }
       document.body.classList.remove('kitchen-mode');
       if (adminViewBtn) adminViewBtn.classList.add('active');
       if (headerSubbar) headerSubbar.style.display = 'none';
@@ -1490,6 +1708,7 @@
       if (archiveOutreachBar) archiveOutreachBar.style.display = 'none';
       if (adminPanel) adminPanel.style.display = 'block';
       document.title = '⚙️ Admin — Catering Portal';
+      loadStaffList();
       return;
     }
 
@@ -1643,6 +1862,22 @@
     document.getElementById('new-order-form').addEventListener('submit', submitNewOrder);
 
     // Initial Fetch & SSE Setup
+    updateStaffHeaderPill();
+    document.addEventListener('keydown', (e) => {
+      const pinModal = document.getElementById('pin-login-modal');
+      if (!pinModal || !pinModal.classList.contains('open')) return;
+      if (/^[0-9]$/.test(e.key)) {
+        pressPinDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        backspacePinDigit();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        submitPinLogin();
+      } else if (e.key === 'Escape') {
+        pinModal.classList.remove('open');
+        pendingAdminAfterLogin = false;
+      }
+    });
     fetchOrders();
     setupSSE();
     loadNetworkInfo();
@@ -1666,6 +1901,14 @@
     clearAllOrders,
     seedDemoOrders,
     copyKitchenUrl,
+    openPinModal,
+    pressPinDigit,
+    backspacePinDigit,
+    clearPinEntry,
+    submitPinLogin,
+    signOutStaff,
+    submitNewStaff,
+    removeStaffUser,
     toggleFocusOrder,
     openQuickModModal,
     openNewOrderModal,

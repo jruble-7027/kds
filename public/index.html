@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Catering Fulfillment & Kitchen Display</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261230d">
+  <link rel="stylesheet" href="css/styles.css?v=20261230e">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>">
 </head>
 <body>
@@ -25,6 +25,11 @@
           <div class="pulse-dot"></div>
           <span>Kitchen Live Sync</span>
         </div>
+
+        <!-- Staff PIN Login / Switcher Pill -->
+        <button id="staff-login-btn" class="staff-login-btn" title="Sign in with your PIN for audit log tracking" onclick="window.CFA_APP.openPinModal()">
+          <span id="staff-login-label">👤 Sign In (PIN)</span>
+        </button>
 
         <!-- Sound Chime Toggle -->
         <button id="audio-toggle-btn" class="audio-toggle-btn" title="Toggle sound alerts on changes">
@@ -150,14 +155,22 @@
           </div>
         </div>
 
-        <div class="admin-card admin-card-planned">
-          <h3>👥 Staff Logins &amp; Audit Identity <span class="admin-soon-badge">Planned</span></h3>
-          <p class="admin-card-desc">Add individual team member logins or quick-switch PINs so the operator can see exactly who checked off each item, bumped prep counts, or modified orders in <strong>📜 History</strong>.</p>
-          <div class="admin-planned-list">
-            <span>• Individual staff accounts &amp; PINs</span>
-            <span>• Operator / Manager vs. Kitchen role permissions</span>
-            <span>• Named user attribution in every audit log entry</span>
+        <div class="admin-card admin-card-staff">
+          <h3>👥 Staff Accounts &amp; PINs</h3>
+          <p class="admin-card-desc">Every item check-off, prep count update, and modification logs the signed-in team member in <strong>📜 History</strong>.</p>
+          <div id="admin-staff-list" class="admin-staff-list">
+            <div style="font-size:0.84rem; color:#64748B;">Loading staff list...</div>
           </div>
+          <form id="admin-add-staff-form" class="admin-add-staff-form" onsubmit="window.CFA_APP.submitNewStaff(event)">
+            <input id="staff-new-name" class="form-input" type="text" placeholder="Name (e.g. Sarah)" required minlength="2" />
+            <input id="staff-new-pin" class="form-input" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="4-6 digit PIN" required />
+            <select id="staff-new-role" class="form-select">
+              <option value="kitchen">Kitchen</option>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button type="submit" class="btn-card-action admin-btn-blue" style="justify-content:center;">+ Add Staff</button>
+          </form>
         </div>
       </div>
     </section>
@@ -372,11 +385,49 @@
     </div>
   </div>
 
+  <!-- =========================================================================
+       MODAL 4: STAFF PIN SIGN-IN / SWITCH USER
+       ========================================================================= -->
+  <div id="pin-login-modal" class="modal-overlay">
+    <div class="modal-dialog pin-modal-dialog">
+      <div class="modal-header">
+        <h2>
+          <span>🔐</span>
+          <span id="pin-modal-title">Staff PIN Sign-In</span>
+        </h2>
+        <button class="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body pin-modal-body">
+        <p id="pin-modal-subtitle" class="pin-subtitle">Enter your 4-6 digit PIN so your actions are logged by name.</p>
+        <div id="pin-dots" class="pin-dots" aria-label="Entered PIN digits"></div>
+        <div id="pin-error" class="pin-error" style="display:none;"></div>
+        <div class="pin-keypad">
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('1')">1</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('2')">2</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('3')">3</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('4')">4</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('5')">5</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('6')">6</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('7')">7</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('8')">8</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('9')">9</button>
+          <button type="button" class="pin-key pin-key-util" onclick="window.CFA_APP.clearPinEntry()">Clear</button>
+          <button type="button" class="pin-key" onclick="window.CFA_APP.pressPinDigit('0')">0</button>
+          <button type="button" class="pin-key pin-key-util" onclick="window.CFA_APP.backspacePinDigit()">⌫</button>
+        </div>
+        <div class="pin-actions-row">
+          <button type="button" class="btn-primary pin-submit-btn" onclick="window.CFA_APP.submitPinLogin()">✓ Sign In</button>
+          <button type="button" id="pin-signout-btn" class="btn-card-action admin-btn-danger" style="display:none;" onclick="window.CFA_APP.signOutStaff()">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>
 
   <!-- CFA Menu & App Scripts -->
   <script src="js/cfa-menu.js"></script>
-  <script src="js/app.js?v=20261230d"></script>
+  <script src="js/app.js?v=20261230e"></script>
 </body>
 </html>

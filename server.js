@@ -84,7 +84,34 @@ db.exec(`
     created_at TEXT NOT NULL,
     FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS staff_users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    pin_hash TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL DEFAULT 'kitchen', -- 'admin', 'manager', 'kitchen'
+    is_active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
 `);
+
+function hashStaffPin(pin) {
+  return crypto.createHash('sha256').update(`kds-staff-pin:${String(pin || '').trim()}`).digest('hex');
+}
+
+// Seed default administrator account (idempotent)
+(function seedDefaultAdmin() {
+  try {
+    const existingAdmin = db.prepare('SELECT id FROM staff_users WHERE LOWER(name) = ? OR pin_hash = ?').get('jruble', hashStaffPin('7027'));
+    if (!existingAdmin) {
+      db.prepare(`
+        INSERT INTO staff_users (id, name, pin_hash, role, is_active, created_at)
+        VALUES (?, ?, ?, ?, 1, ?)
+      `).run('usr-jruble', 'jruble', hashStaffPin('7027'), 'admin', new Date().toISOString());
+      console.log('Seeded default administrator staff user: jruble');
+    }
+  } catch (e) {}
+})();
 
 // Safe column migrations for existing catering.db files
 try {
@@ -1288,6 +1315,114 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // --- STAFF USER & PIN LOGIN ROUTES ---
+
+  // GET /api/staff (Returns active staff list without exposing pin_hash)
+  if (pathname === '/api/staff' && method === 'GET') {
+    const users = db.prepare(
+      "SELECT id, name, role, is_active, created_at FROM staff_users WHERE is_active = 1 ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END, name ASC"
+    ).all();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(users));
+    return;
+  }
+
+  // POST /api/staff/verify-pin
+  if (pathname === '/api/staff/verify-pin' && method === 'POST') {
+    try {
+      const data = await parseJsonBody(req);
+      const pin = String(data.pin || '').trim();
+      if (!/^\d{4,6}$/.test(pin)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'PIN must be 4 to 6 digits.' }));
+        return;
+      }
+      const user = db.prepare(
+        'SELECT id, name, role FROM staff_users WHERE pin_hash = ? AND is_active = 1 LIMIT 1'
+      ).get(hashStaffPin(pin));
+      if (!user) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Invalid PIN. Please try again.' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, user }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    }
+    return;
+  }
+
+  // POST /api/staff (Create new staff user)
+  if (pathname === '/api/staff' && method === 'POST') {
+    try {
+      const data = await parseJsonBody(req);
+      const name = String(data.name || '').trim();
+      const pin = String(data.pin || '').trim();
+      const role = ['admin', 'manager', 'kitchen'].includes(data.role) ? data.role : 'kitchen';
+      if (!name || name.length < 2) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Please enter a staff name (at least 2 characters).' }));
+        return;
+      }
+      if (!/^\d{4,6}$/.test(pin)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'PIN must be 4 to 6 digits.' }));
+        return;
+      }
+      const pinHash = hashStaffPin(pin);
+      const dupPin = db.prepare('SELECT id, name FROM staff_users WHERE pin_hash = ? AND is_active = 1').get(pinHash);
+      if (dupPin) {
+        res.writeHead(409, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'That PIN is already assigned to another team member.' }));
+        return;
+      }
+      const id = 'usr-' + crypto.randomUUID().slice(0, 8);
+      const now = new Date().toISOString();
+      db.prepare(`
+        INSERT INTO staff_users (id, name, pin_hash, role, is_active, created_at)
+        VALUES (?, ?, ?, ?, 1, ?)
+      `).run(id, name, pinHash, role, now);
+
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, user: { id, name, role, is_active: 1, created_at: now } }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    }
+    return;
+  }
+
+  // DELETE /api/staff/:id
+  const deleteStaffMatch = pathname.match(/^\/api\/staff\/([^\/]+)$/);
+  if (deleteStaffMatch && method === 'DELETE') {
+    try {
+      const userId = deleteStaffMatch[1];
+      const target = db.prepare('SELECT * FROM staff_users WHERE id = ? AND is_active = 1').get(userId);
+      if (!target) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Staff member not found.' }));
+        return;
+      }
+      if (target.role === 'admin') {
+        const adminCount = db.prepare("SELECT COUNT(*) as count FROM staff_users WHERE role = 'admin' AND is_active = 1").get().count;
+        if (adminCount <= 1) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Cannot remove the last active administrator.' }));
+          return;
+        }
+      }
+      db.prepare('DELETE FROM staff_users WHERE id = ?').run(userId);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, deletedId: userId }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
     }
     return;
   }
