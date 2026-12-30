@@ -2027,9 +2027,12 @@
     audioToggleBtn.addEventListener('click', () => {
       initAudio();
       audioEnabled = !audioEnabled;
-      audioToggleBtn.innerHTML = audioEnabled 
-        ? '<span>🔔</span><span>Sound Alert: ON</span>' 
-        : '<span>🔕</span><span>Sound Alert: OFF</span>';
+      audioToggleBtn.innerHTML = audioEnabled
+        ? '<span>🔔</span>'
+        : '<span>🔕</span>';
+      audioToggleBtn.title = audioEnabled ? 'Sound Alert: ON (click to mute)' : 'Sound Alert: OFF (click to enable)';
+      audioToggleBtn.setAttribute('aria-label', audioEnabled ? 'Sound Alert: ON' : 'Sound Alert: OFF');
+      audioToggleBtn.classList.toggle('muted', !audioEnabled);
       if (audioEnabled) {
         playAlertChime('normal');
       }

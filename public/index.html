@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Catering Fulfillment & Kitchen Display</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261230i">
+  <link rel="stylesheet" href="css/styles.css?v=20261230j">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>">
 </head>
 <body>
@@ -20,21 +20,19 @@
       </div>
 
       <div class="header-actions">
-        <!-- Live SSE Sync Status -->
-        <div class="live-status-pill">
+        <!-- Live SSE Sync Status (Compact Dot Icon) -->
+        <div class="live-status-pill live-status-compact" title="Kitchen Live Sync: Connected" aria-label="Kitchen Live Sync: Connected">
           <div class="pulse-dot"></div>
-          <span>Kitchen Live Sync</span>
         </div>
+
+        <!-- Sound Chime Toggle (Compact Icon Button) -->
+        <button id="audio-toggle-btn" class="audio-toggle-btn audio-toggle-compact" title="Sound Alert: ON (click to mute)" aria-label="Sound Alert: ON">
+          <span>🔔</span>
+        </button>
 
         <!-- Staff PIN Login / Switcher Pill -->
         <button id="staff-login-btn" class="staff-login-btn" title="Sign in with your PIN for audit log tracking" onclick="window.CFA_APP.openPinModal()">
           <span id="staff-login-label">👤 Sign In (PIN)</span>
-        </button>
-
-        <!-- Sound Chime Toggle -->
-        <button id="audio-toggle-btn" class="audio-toggle-btn" title="Toggle sound alerts on changes">
-          <span>🔔</span>
-          <span>Sound Alert: ON</span>
         </button>
 
         <!-- View Switcher -->
@@ -450,6 +448,6 @@
 
   <!-- CFA Menu & App Scripts -->
   <script src="js/cfa-menu.js"></script>
-  <script src="js/app.js?v=20261230i"></script>
+  <script src="js/app.js?v=20261230j"></script>
 </body>
 </html>
