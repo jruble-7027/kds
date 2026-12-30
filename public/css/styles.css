@@ -564,12 +564,14 @@ body.has-focused-order {
   max-height: none;
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 20px 24px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 12px;
   align-content: start;
+  align-items: start;
 }
 
 .order-card.focused-card .item-row {
@@ -1769,7 +1771,11 @@ body.kitchen-mode .archive-outreach-bar span {
 .item-row {
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-start;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .item-main-line {
@@ -1778,6 +1784,25 @@ body.kitchen-mode .archive-outreach-bar span {
   align-items: center;
   gap: 10px;
   width: 100%;
+  flex: 1;
+}
+
+.item-main-line .item-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.item-main-line .touch-checkbox {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.item-main-line .item-qty-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .item-row.partial-prep {
