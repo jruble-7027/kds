@@ -2757,6 +2757,96 @@ body.kitchen-mode .date-section-divider.is-today .date-section-badge {
   background: #E5173F !important;
 }
 
+/* =========================================================================
+   ORDER DESK LIGHT-MODE COLOR CONTRAST (Airy, layered — nothing heavy/dark)
+   ========================================================================= */
+body:not(.kitchen-mode) {
+  background: #E8EEF5;
+}
+
+body:not(.kitchen-mode) .app-header {
+  border-top: 3px solid #E5173F;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+body:not(.kitchen-mode) .header-top {
+  background: linear-gradient(90deg, #E2EAF4 0%, #EDF2F8 100%);
+  border-bottom: 1px solid #CBD5E1;
+}
+
+body:not(.kitchen-mode) .header-subbar {
+  background: #FFFFFF;
+  border-bottom: 1px solid #CBD5E1;
+}
+
+body:not(.kitchen-mode) .view-switcher {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+body:not(.kitchen-mode) .order-card {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09);
+  border-color: #CBD5E1;
+}
+
+body:not(.kitchen-mode) .order-card .card-header {
+  background: #F1F5F9;
+  border-bottom: 1px solid #CBD5E1;
+}
+
+body:not(.kitchen-mode) .order-card.status-ready .card-header {
+  background: #ECFDF5;
+  border-bottom-color: #A7F3D0;
+}
+
+body:not(.kitchen-mode) .order-card.status-in_prep .card-header {
+  background: #FFFBEB;
+  border-bottom-color: #FDE68A;
+}
+
+body:not(.kitchen-mode) .order-card.status-packing .card-header {
+  background: #EFF6FF;
+  border-bottom-color: #BFDBFE;
+}
+
+body:not(.kitchen-mode) .prep-journey-bar {
+  background: #F8FAFC;
+  border-bottom: 1px solid #CBD5E1;
+}
+
+body:not(.kitchen-mode) .card-footer {
+  background: #F1F5F9;
+  border-top: 1px solid #CBD5E1;
+}
+
+body:not(.kitchen-mode) .date-section-divider:not(.is-today) {
+  background: linear-gradient(90deg, #DBEAFE 0%, #EFF6FF 50%, #DBEAFE 100%) !important;
+  border-color: #93C5FD;
+  border-left: 5px solid #1D4ED8;
+}
+
+body:not(.kitchen-mode) .date-section-divider:not(.is-today) .date-section-title {
+  color: #1E3A8A;
+}
+
+body:not(.kitchen-mode) .date-section-divider:not(.is-today) .date-section-badge {
+  background: #1D4ED8 !important;
+}
+
+body:not(.kitchen-mode) .filter-tab:not(.active) {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+}
+
+body:not(.kitchen-mode) .filter-tab:not(.active):hover {
+  background: #E2E8F0;
+}
+
+body:not(.kitchen-mode) .item-row {
+  border-color: #CBD5E1;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {
