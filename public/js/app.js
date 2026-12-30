@@ -19,9 +19,14 @@
   // DOM Elements
   const deskViewBtn = document.getElementById('view-desk-btn');
   const kitchenViewBtn = document.getElementById('view-kitchen-btn');
+  const prepViewBtn = document.getElementById('view-prep-btn');
   const adminViewBtn = document.getElementById('view-admin-btn');
   const headerSubbar = document.getElementById('header-subbar');
+  const prepBoardPanel = document.getElementById('prep-board-panel');
+  const prepBoardGrid = document.getElementById('prep-board-grid');
+  const prepBoardSummary = document.getElementById('prep-board-summary');
   const adminPanel = document.getElementById('admin-panel');
+  let prepBoardShowCompleted = false;
   const audioToggleBtn = document.getElementById('audio-toggle-btn');
   const ordersGrid = document.getElementById('orders-grid');
   const emptyState = document.getElementById('empty-state');
@@ -566,7 +571,110 @@
     });
   }
 
+  function setPrepBoardFilter(showCompleted) {
+    prepBoardShowCompleted = Boolean(showCompleted);
+    const remBtn = document.getElementById('prep-filter-remaining');
+    const allBtn = document.getElementById('prep-filter-all');
+    if (remBtn) remBtn.classList.toggle('active', !prepBoardShowCompleted);
+    if (allBtn) allBtn.classList.toggle('active', prepBoardShowCompleted);
+    renderPrepBoard();
+  }
+
+  function renderPrepBoard() {
+    if (!prepBoardGrid) return;
+    const entries = [];
+    for (const order of orders) {
+      if (['completed', 'cancelled', 'error'].includes(order.status)) continue;
+      const items = Array.isArray(order.items) ? order.items : [];
+      for (const item of items) {
+        const totalQty = Math.max(1, Number(item.quantity) || 1);
+        const readyQty = getItemReadyQty(item);
+        const isPartial = readyQty > 0 && readyQty < totalQty;
+        if (totalQty < 10 && !isPartial) continue;
+        if (!prepBoardShowCompleted && readyQty >= totalQty) continue;
+        entries.push({ order, item, totalQty, readyQty, remainingQty: Math.max(0, totalQty - readyQty), isPartial });
+      }
+    }
+
+    entries.sort((a, b) => {
+      const ta = new Date(a.order.pickup_time).getTime() || 0;
+      const tb = new Date(b.order.pickup_time).getTime() || 0;
+      if (ta !== tb) return ta - tb;
+      return (a.item.name || '').localeCompare(b.item.name || '');
+    });
+
+    const totalRemainingBatches = entries.filter(e => e.remainingQty > 0).length;
+    const totalRemainingUnits = entries.reduce((sum, e) => sum + e.remainingQty, 0);
+    if (prepBoardSummary) {
+      prepBoardSummary.textContent = totalRemainingBatches > 0
+        ? `${totalRemainingBatches} batch${totalRemainingBatches === 1 ? '' : 'es'} • ${totalRemainingUnits} total units left to make (soonest pickup first)`
+        : 'All 10+ batch items are complete!';
+    }
+
+    if (entries.length === 0) {
+      prepBoardGrid.innerHTML = `
+        <div class="prep-board-empty">
+          <div style="font-size:2.4rem; margin-bottom:8px;">✅</div>
+          <h3>${prepBoardShowCompleted ? 'No 10+ Batch Items on Active Orders' : 'All Batch Prep Caught Up!'}</h3>
+          <p>${prepBoardShowCompleted ? 'Sync or add an order with 10+ count items to see it here.' : 'Switch to "Show Completed" above to review finished batches.'}</p>
+        </div>
+      `;
+      return;
+    }
+
+    prepBoardGrid.innerHTML = entries.map(({ order, item, totalQty, readyQty, remainingQty, isPartial }) => {
+      const pct = Math.round((readyQty / totalQty) * 100);
+      const isDone = readyQty >= totalQty;
+      const steps = totalQty >= 100 ? [25, 50, 100] : [1, 5, 10];
+      const undoStep = totalQty >= 100 ? -25 : -5;
+      const timing = getCountdownStatus(order.pickup_time);
+
+      return `
+        <div class="prep-board-card ${isDone ? 'is-done' : isPartial ? 'is-partial' : ''}">
+          <div class="prep-board-card-top">
+            <div class="prep-board-title-wrap">
+              <div class="prep-board-item-name">${escapeHtml(item.name)}</div>
+              <div class="prep-board-order-meta">
+                <strong>${escapeHtml(order.customer_name)}</strong>
+                <span>•</span>
+                <code>${escapeHtml(order.order_number)}</code>
+                ${isDone && item.verified_by ? `<span>• Ready by ${escapeHtml(item.verified_by)}</span>` : ''}
+              </div>
+            </div>
+            <div class="prep-board-right">
+              <div class="prep-board-time">${formatPickupTime(order.pickup_time)}</div>
+              <div class="prep-board-countdown ${timing.cls}">${timing.text}</div>
+            </div>
+          </div>
+
+          <div class="prep-board-progress-row">
+            <div class="prep-board-qty-pill ${isDone ? 'done' : isPartial ? 'partial' : ''}"
+                 onclick="window.CFA_APP.promptItemProgress('${item.id}', ${totalQty}, ${readyQty}, '${escapeHtml(item.name).replace(/'/g, "\\'")}', event)"
+                 title="Tap to enter exact count">
+              ${readyQty} / ${totalQty}
+            </div>
+            <span class="prep-board-left-label">${isDone ? '✓ Complete' : `${remainingQty} left • ${pct}%`}</span>
+          </div>
+
+          <div class="item-prep-track prep-board-track">
+            <div class="item-prep-fill ${isDone ? 'complete' : isPartial ? 'partial' : ''}" style="width: ${pct}%;"></div>
+          </div>
+
+          <div class="item-prep-controls prep-board-controls">
+            ${readyQty > 0 ? `<button type="button" class="prep-bump-btn undo" onclick="window.CFA_APP.updateItemProgress('${item.id}', { delta: ${undoStep} }, event)">${undoStep}</button>` : ''}
+            ${steps.map(s => `<button type="button" class="prep-bump-btn" ${isDone ? 'disabled' : ''} onclick="window.CFA_APP.updateItemProgress('${item.id}', { delta: ${s} }, event)">+${s}</button>`).join('')}
+            <button type="button" class="prep-bump-btn set" onclick="window.CFA_APP.promptItemProgress('${item.id}', ${totalQty}, ${readyQty}, '${escapeHtml(item.name).replace(/'/g, "\\'")}', event)">Set #</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderOrders() {
+    if (currentView === 'prep') {
+      renderPrepBoard();
+      return;
+    }
     ordersGrid.innerHTML = '';
     updateFilterTabCounts();
     populateArchiveMonthFilter();
@@ -1705,7 +1813,22 @@
     const hasTodayOrders = orders.some(o => o.status !== 'completed' && isSameCalendarDay(new Date(o.pickup_time), now));
     deskViewBtn.classList.remove('active');
     kitchenViewBtn.classList.remove('active', 'kitchen-active');
+    if (prepViewBtn) prepViewBtn.classList.remove('active', 'kitchen-active');
     if (adminViewBtn) adminViewBtn.classList.remove('active');
+
+    if (view === 'prep') {
+      document.body.classList.add('kitchen-mode');
+      if (prepViewBtn) prepViewBtn.classList.add('active', 'kitchen-active');
+      if (headerSubbar) headerSubbar.style.display = 'none';
+      if (ordersGrid) ordersGrid.style.display = 'none';
+      if (emptyState) emptyState.style.display = 'none';
+      if (archiveOutreachBar) archiveOutreachBar.style.display = 'none';
+      if (adminPanel) adminPanel.style.display = 'none';
+      if (prepBoardPanel) prepBoardPanel.style.display = 'block';
+      document.title = '🔥 Batch Prep Board — Kitchen KDS';
+      renderPrepBoard();
+      return;
+    }
 
     if (view === 'admin') {
       if (!activeStaffUser || activeStaffUser.role !== 'admin') {
@@ -1719,6 +1842,7 @@
       if (ordersGrid) ordersGrid.style.display = 'none';
       if (emptyState) emptyState.style.display = 'none';
       if (archiveOutreachBar) archiveOutreachBar.style.display = 'none';
+      if (prepBoardPanel) prepBoardPanel.style.display = 'none';
       if (adminPanel) adminPanel.style.display = 'block';
       document.title = '⚙️ Admin — Catering Portal';
       loadStaffList();
@@ -1727,6 +1851,7 @@
 
     if (headerSubbar) headerSubbar.style.display = '';
     if (ordersGrid) ordersGrid.style.display = '';
+    if (prepBoardPanel) prepBoardPanel.style.display = 'none';
     if (adminPanel) adminPanel.style.display = 'none';
 
     if (view === 'kitchen') {
@@ -1785,6 +1910,8 @@
     const viewParam = urlParams.get('view');
     if (viewParam === 'kitchen' || window.location.pathname === '/kds') {
       switchView('kitchen');
+    } else if (viewParam === 'prep') {
+      switchView('prep');
     } else if (viewParam === 'admin') {
       switchView('admin');
     } else {
@@ -1794,6 +1921,7 @@
     // View button listeners
     deskViewBtn.addEventListener('click', () => switchView('desk'));
     kitchenViewBtn.addEventListener('click', () => switchView('kitchen'));
+    if (prepViewBtn) prepViewBtn.addEventListener('click', () => switchView('prep'));
     if (adminViewBtn) adminViewBtn.addEventListener('click', () => switchView('admin'));
 
     // Audio toggle
@@ -1922,6 +2050,7 @@
     signOutStaff,
     submitNewStaff,
     removeStaffUser,
+    setPrepBoardFilter,
     toggleFocusOrder,
     openQuickModModal,
     openNewOrderModal,

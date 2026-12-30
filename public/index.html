@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Catering Fulfillment & Kitchen Display</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261230g">
+  <link rel="stylesheet" href="css/styles.css?v=20261230h">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>">
 </head>
 <body>
@@ -44,6 +44,9 @@
           </button>
           <button id="view-kitchen-btn" class="view-btn" title="Touchscreen display for Kitchen Staff">
             🍳 Kitchen KDS
+          </button>
+          <button id="view-prep-btn" class="view-btn" title="Concise batch prep board showing only large items to make">
+            🔥 Prep Board
           </button>
           <button id="view-admin-btn" class="view-btn" title="Admin tools, tablet setup, and future user accounts">
             ⚙️ Admin
@@ -119,6 +122,25 @@
         ✨ Load Sample Demo Orders
       </button>
     </div>
+
+    <!-- Concise Batch Prep Board (Shown when 🔥 Prep Board tab is active) -->
+    <section id="prep-board-panel" class="prep-board-panel" style="display: none;">
+      <div class="prep-board-header">
+        <div>
+          <h2>🔥 Batch Prep Board</h2>
+          <p id="prep-board-summary">Showing 10+ count items across active orders — soonest pickup first.</p>
+        </div>
+        <div class="prep-board-filters">
+          <button type="button" id="prep-filter-remaining" class="prep-filter-pill active" onclick="window.CFA_APP.setPrepBoardFilter(false)">
+            ⏳ Left to Make Only
+          </button>
+          <button type="button" id="prep-filter-all" class="prep-filter-pill" onclick="window.CFA_APP.setPrepBoardFilter(true)">
+            ✓ Show Completed
+          </button>
+        </div>
+      </div>
+      <div id="prep-board-grid" class="prep-board-grid"></div>
+    </section>
 
     <!-- Admin Panel (Shown when ⚙️ Admin tab is active) -->
     <section id="admin-panel" class="admin-panel" style="display: none;">
@@ -428,6 +450,6 @@
 
   <!-- CFA Menu & App Scripts -->
   <script src="js/cfa-menu.js"></script>
-  <script src="js/app.js?v=20261230g"></script>
+  <script src="js/app.js?v=20261230h"></script>
 </body>
 </html>
