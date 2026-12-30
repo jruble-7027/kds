@@ -1776,6 +1776,7 @@ body.kitchen-mode .archive-outreach-bar span {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+  height: auto;
 }
 
 .item-main-line {
@@ -1784,7 +1785,7 @@ body.kitchen-mode .archive-outreach-bar span {
   align-items: center;
   gap: 10px;
   width: 100%;
-  flex: 1;
+  flex: 0 0 auto;
 }
 
 .item-main-line .item-left {
