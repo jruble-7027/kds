@@ -580,34 +580,127 @@
     renderPrepBoard();
   }
 
+  let prepBoardGroupMap = new Map();
+
+  async function updateGroupProgress(groupKey, body = {}, event) {
+    if (event) event.stopPropagation();
+    const grp = prepBoardGroupMap.get(groupKey);
+    if (!grp) return;
+    initAudio();
+
+    const currentReady = grp.items.reduce((sum, it) => sum + getItemReadyQty(it), 0);
+    let targetReady = currentReady;
+    if (body.quantity_ready !== undefined && body.quantity_ready !== null) {
+      targetReady = Math.round(Number(body.quantity_ready));
+    } else if (body.delta !== undefined) {
+      targetReady = currentReady + Math.round(Number(body.delta));
+    }
+    if (isNaN(targetReady)) return;
+    targetReady = Math.max(0, Math.min(grp.totalQty, targetReady));
+
+    // Distribute targetReady sequentially across the underlying line items
+    let remainingToAssign = targetReady;
+    const updatedBy = getActiveActorName();
+    let latestOrder = null;
+
+    for (const it of grp.items) {
+      const itTotal = Math.max(1, Number(it.quantity) || 1);
+      const itCurrent = getItemReadyQty(it);
+      const itNext = Math.max(0, Math.min(itTotal, remainingToAssign));
+      remainingToAssign -= itNext;
+
+      if (itNext === itCurrent) continue;
+      try {
+        const res = await fetch(`/api/items/${it.id}/progress`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantity_ready: itNext, updated_by: updatedBy })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.order) latestOrder = data.order;
+        }
+      } catch (err) {
+        console.error('Error updating grouped item progress:', err);
+      }
+    }
+
+    if (latestOrder) {
+      updateOrderInList(latestOrder);
+    }
+  }
+
+  function promptGroupProgress(groupKey, event) {
+    if (event) event.stopPropagation();
+    const grp = prepBoardGroupMap.get(groupKey);
+    if (!grp) return;
+    const raw = window.prompt(
+      `How many "${grp.name}" are ready for ${grp.order.customer_name}?\n(Enter 0 to ${grp.totalQty})`,
+      String(grp.readyQty)
+    );
+    if (raw === null) return;
+    const val = parseInt(raw.trim(), 10);
+    if (isNaN(val)) return;
+    updateGroupProgress(groupKey, { quantity_ready: Math.max(0, Math.min(grp.totalQty, val)) });
+  }
+
   function renderPrepBoard() {
     if (!prepBoardGrid) return;
-    const entries = [];
+    const groupMap = new Map();
+
     for (const order of orders) {
       if (['completed', 'cancelled', 'error'].includes(order.status)) continue;
       const items = Array.isArray(order.items) ? order.items : [];
       for (const item of items) {
-        const totalQty = Math.max(1, Number(item.quantity) || 1);
-        const readyQty = getItemReadyQty(item);
-        const isPartial = readyQty > 0 && readyQty < totalQty;
-        if (totalQty < 10 && !isPartial) continue;
-        if (!prepBoardShowCompleted && readyQty >= totalQty) continue;
-        entries.push({ order, item, totalQty, readyQty, remainingQty: Math.max(0, totalQty - readyQty), isPartial });
+        const cleanName = (item.name || '').trim();
+        if (!cleanName) continue;
+        const key = `${order.id}|${cleanName.toLowerCase()}`;
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        const ready = getItemReadyQty(item);
+        if (!groupMap.has(key)) {
+          groupMap.set(key, {
+            key,
+            order,
+            name: cleanName,
+            items: [],
+            totalQty: 0,
+            readyQty: 0,
+            verifiedBySet: new Set()
+          });
+        }
+        const g = groupMap.get(key);
+        g.items.push(item);
+        g.totalQty += qty;
+        g.readyQty += ready;
+        if (item.is_verified && item.verified_by) g.verifiedBySet.add(item.verified_by);
       }
+    }
+
+    prepBoardGroupMap = groupMap;
+    const entries = [];
+    for (const g of groupMap.values()) {
+      const isPartial = g.readyQty > 0 && g.readyQty < g.totalQty;
+      if (g.totalQty < 10 && !isPartial) continue;
+      if (!prepBoardShowCompleted && g.readyQty >= g.totalQty) continue;
+      entries.push({
+        ...g,
+        remainingQty: Math.max(0, g.totalQty - g.readyQty),
+        isPartial
+      });
     }
 
     entries.sort((a, b) => {
       const ta = new Date(a.order.pickup_time).getTime() || 0;
       const tb = new Date(b.order.pickup_time).getTime() || 0;
       if (ta !== tb) return ta - tb;
-      return (a.item.name || '').localeCompare(b.item.name || '');
+      return (a.name || '').localeCompare(b.name || '');
     });
 
     const totalRemainingBatches = entries.filter(e => e.remainingQty > 0).length;
     const totalRemainingUnits = entries.reduce((sum, e) => sum + e.remainingQty, 0);
     if (prepBoardSummary) {
       prepBoardSummary.textContent = totalRemainingBatches > 0
-        ? `${totalRemainingBatches} batch${totalRemainingBatches === 1 ? '' : 'es'} • ${totalRemainingUnits} total units left to make (soonest pickup first)`
+        ? `${totalRemainingBatches} batch${totalRemainingBatches === 1 ? '' : 'es'} • ${totalRemainingUnits} total units left to make (auto-grouped per order)`
         : 'All 10+ batch items are complete!';
     }
 
@@ -622,48 +715,54 @@
       return;
     }
 
-    prepBoardGrid.innerHTML = entries.map(({ order, item, totalQty, readyQty, remainingQty, isPartial }) => {
-      const pct = Math.round((readyQty / totalQty) * 100);
-      const isDone = readyQty >= totalQty;
-      const steps = totalQty >= 100 ? [25, 50, 100] : [1, 5, 10];
-      const undoStep = totalQty >= 100 ? -25 : -5;
-      const timing = getCountdownStatus(order.pickup_time);
+    prepBoardGrid.innerHTML = entries.map((g) => {
+      const pct = Math.round((g.readyQty / g.totalQty) * 100);
+      const isDone = g.readyQty >= g.totalQty;
+      const steps = g.totalQty >= 100 ? [25, 50, 100] : [1, 5, 10];
+      const undoStep = g.totalQty >= 100 ? -25 : -5;
+      const timing = getCountdownStatus(g.order.pickup_time);
+      const safeKey = g.key.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const readyByNames = Array.from(g.verifiedBySet).join(', ');
+      const groupedNote = g.items.length > 1
+        ? `<span class="prep-grouped-badge">${g.items.length} groups combined</span>`
+        : '';
 
       return `
-        <div class="prep-board-card ${isDone ? 'is-done' : isPartial ? 'is-partial' : ''}">
+        <div class="prep-board-card ${isDone ? 'is-done' : g.isPartial ? 'is-partial' : ''}">
           <div class="prep-board-card-top">
             <div class="prep-board-title-wrap">
-              <div class="prep-board-item-name">${escapeHtml(item.name)}</div>
+              <div class="prep-board-item-name">${escapeHtml(g.name)}</div>
               <div class="prep-board-order-meta">
-                <strong>${escapeHtml(order.customer_name)}</strong>
+                <strong>${escapeHtml(g.order.customer_name)}</strong>
                 <span>•</span>
-                <code>${escapeHtml(order.order_number)}</code>
-                ${isDone && item.verified_by ? `<span>• Ready by ${escapeHtml(item.verified_by)}</span>` : ''}
+                <code>${escapeHtml(g.order.order_number)}</code>
+                ${groupedNote}
+                ${isDone && readyByNames ? `<span>• Ready by ${escapeHtml(readyByNames)}</span>` : ''}
               </div>
             </div>
             <div class="prep-board-right">
-              <div class="prep-board-time">${formatPickupTime(order.pickup_time)}</div>
+              <div class="prep-board-time">${formatPickupTime(g.order.pickup_time)}</div>
               <div class="prep-board-countdown ${timing.cls}">${timing.text}</div>
             </div>
           </div>
 
           <div class="prep-board-progress-row">
-            <div class="prep-board-qty-pill ${isDone ? 'done' : isPartial ? 'partial' : ''}"
-                 onclick="window.CFA_APP.promptItemProgress('${item.id}', ${totalQty}, ${readyQty}, '${escapeHtml(item.name).replace(/'/g, "\\'")}', event)"
+            <div class="prep-board-qty-pill ${isDone ? 'done' : g.isPartial ? 'partial' : ''}"
+                 onclick="window.CFA_APP.promptGroupProgress('${safeKey}', event)"
                  title="Tap to enter exact count">
-              ${readyQty} / ${totalQty}
+              ${g.readyQty} / ${g.totalQty}
             </div>
-            <span class="prep-board-left-label">${isDone ? '✓ Complete' : `${remainingQty} left • ${pct}%`}</span>
+            <span class="prep-board-left-label">${isDone ? '✓ Complete' : `${g.remainingQty} left • ${pct}%`}</span>
           </div>
 
           <div class="item-prep-track prep-board-track">
-            <div class="item-prep-fill ${isDone ? 'complete' : isPartial ? 'partial' : ''}" style="width: ${pct}%;"></div>
+            <div class="item-prep-fill ${isDone ? 'complete' : g.isPartial ? 'partial' : ''}" style="width: ${pct}%;"></div>
           </div>
 
           <div class="item-prep-controls prep-board-controls">
-            ${readyQty > 0 ? `<button type="button" class="prep-bump-btn undo" onclick="window.CFA_APP.updateItemProgress('${item.id}', { delta: ${undoStep} }, event)">${undoStep}</button>` : ''}
-            ${steps.map(s => `<button type="button" class="prep-bump-btn" ${isDone ? 'disabled' : ''} onclick="window.CFA_APP.updateItemProgress('${item.id}', { delta: ${s} }, event)">+${s}</button>`).join('')}
-            <button type="button" class="prep-bump-btn set" onclick="window.CFA_APP.promptItemProgress('${item.id}', ${totalQty}, ${readyQty}, '${escapeHtml(item.name).replace(/'/g, "\\'")}', event)">Set #</button>
+            ${g.readyQty > 0 ? `<button type="button" class="prep-bump-btn undo" onclick="window.CFA_APP.updateGroupProgress('${safeKey}', { delta: ${undoStep} }, event)">${undoStep}</button>` : ''}
+            ${steps.map(s => `<button type="button" class="prep-bump-btn" ${isDone ? 'disabled' : ''} onclick="window.CFA_APP.updateGroupProgress('${safeKey}', { delta: ${s} }, event)">+${s}</button>`).join('')}
+            <button type="button" class="prep-bump-btn set" onclick="window.CFA_APP.promptGroupProgress('${safeKey}', event)">Set #</button>
           </div>
         </div>
       `;
@@ -2051,6 +2150,8 @@
     submitNewStaff,
     removeStaffUser,
     setPrepBoardFilter,
+    updateGroupProgress,
+    promptGroupProgress,
     toggleFocusOrder,
     openQuickModModal,
     openNewOrderModal,

@@ -2586,6 +2586,17 @@ body.kitchen-mode .status-pill.status-packing {
   margin-bottom: 6px;
 }
 
+.prep-grouped-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {
