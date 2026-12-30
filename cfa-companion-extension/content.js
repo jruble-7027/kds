@@ -837,29 +837,44 @@
       if (tm) timeSub = tm[0].toLowerCase().replace(/\s+/g, '');
     }
 
-    // First pass: look for rows/containers containing BOTH guest and time
-    const rows = Array.from(document.body.querySelectorAll('tr, [role="row"], li, [class*="row" i]'));
+    // First pass: look for rows/containers containing BOTH guest and time (prefer smallest match so we never click an outer wrapper!)
+    const rows = Array.from(document.body.querySelectorAll('tr, [role="row"], li, [class*="row" i], [class*="card" i], [class*="order" i]'));
+    let bestRow = null;
+    let bestRowLen = Infinity;
     for (const el of rows) {
       if (root.contains(el)) continue;
       const t = (el.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (t.length < 10 || t.length > 350) continue;
       const guestMatch = t.includes(lowerGuest) || (guestParts.length >= 2 && t.includes(guestParts[0]) && t.includes(guestParts[1]));
       const timeMatch = !timeSub || t.replace(/\s+/g, '').includes(timeSub);
-      if (guestMatch && timeMatch) {
-        const clickable = el.querySelector('a, button:not(.cfa-kds-row-btn), [role="button"], td:first-child');
-        return clickable || el;
+      if (guestMatch && timeMatch && t.length < bestRowLen) {
+        bestRow = el;
+        bestRowLen = t.length;
       }
     }
+    if (bestRow) {
+      const clickable = bestRow.querySelector('a, button:not(.cfa-kds-row-btn), [role="button"], td:first-child');
+      return clickable || bestRow;
+    }
 
-    // Second pass: any candidate element containing both
-    const candidates = Array.from(document.body.querySelectorAll('tr, [role="row"], td, [role="cell"], a, span, div'));
+    // Second pass: ANY smallest element containing both guest and time (never the whole page wrapper!)
+    const candidates = Array.from(document.body.querySelectorAll('tr, [role="row"], td, [role="cell"], a, button:not(.cfa-kds-row-btn), span, div'));
+    let bestEl = null;
+    let bestLen = Infinity;
     for (const el of candidates) {
       if (root.contains(el)) continue;
       const t = (el.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (t.length < 10 || t.length > 350) continue;
       const guestMatch = t.includes(lowerGuest) || (guestParts.length >= 2 && t.includes(guestParts[0]) && t.includes(guestParts[1]));
       const timeMatch = !timeSub || t.replace(/\s+/g, '').includes(timeSub);
-      if (guestMatch && timeMatch) {
-        return el;
+      if (guestMatch && timeMatch && t.length < bestLen) {
+        bestEl = el;
+        bestLen = t.length;
       }
+    }
+    if (bestEl) {
+      const clickable = bestEl.querySelector('a, button:not(.cfa-kds-row-btn), [role="button"]');
+      return clickable || bestEl;
     }
 
     return findClickableElementForGuest(guestName);
