@@ -2592,9 +2592,29 @@ body.kitchen-mode .status-pill.status-packing {
   color: #FCD34D;
   background: rgba(245, 158, 11, 0.18);
   border: 1px solid rgba(245, 158, 11, 0.45);
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
+}
+
+.prep-grouped-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.prep-grouped-btn:hover {
+  background: rgba(245, 158, 11, 0.32);
+}
+
+.prep-grouped-btn.split {
+  color: #93C5FD;
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+.prep-grouped-btn.split:hover {
+  background: rgba(59, 130, 246, 0.3);
 }
 
 /* Flat Single-Line Top Header Bar */

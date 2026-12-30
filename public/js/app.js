@@ -581,6 +581,17 @@
   }
 
   let prepBoardGroupMap = new Map();
+  const ungroupedPrepKeys = new Set();
+
+  function togglePrepGroupSplit(groupKey, event) {
+    if (event) event.stopPropagation();
+    if (ungroupedPrepKeys.has(groupKey)) {
+      ungroupedPrepKeys.delete(groupKey);
+    } else {
+      ungroupedPrepKeys.add(groupKey);
+    }
+    renderPrepBoard();
+  }
 
   async function updateGroupProgress(groupKey, body = {}, event) {
     if (event) event.stopPropagation();
@@ -679,13 +690,49 @@
     prepBoardGroupMap = groupMap;
     const entries = [];
     for (const g of groupMap.values()) {
+      const isSplit = g.items.length > 1 && ungroupedPrepKeys.has(g.key);
+      if (isSplit) {
+        g.items.forEach((it, idx) => {
+          const itQty = Math.max(1, Number(it.quantity) || 1);
+          const itReady = getItemReadyQty(it);
+          const itPartial = itReady > 0 && itReady < itQty;
+          if (!prepBoardShowCompleted && itReady >= itQty) return;
+          entries.push({
+            key: `${g.key}|__split_${it.id}`,
+            parentGroupKey: g.key,
+            splitIndex: idx + 1,
+            splitTotal: g.items.length,
+            order: g.order,
+            name: g.name,
+            items: [it],
+            totalQty: itQty,
+            readyQty: itReady,
+            remainingQty: Math.max(0, itQty - itReady),
+            isPartial: itPartial,
+            isSplitCard: true,
+            verifiedBySet: new Set(it.is_verified && it.verified_by ? [it.verified_by] : [])
+          });
+          // Register split card so updateGroupProgress/promptGroupProgress works seamlessly
+          groupMap.set(`${g.key}|__split_${it.id}`, {
+            key: `${g.key}|__split_${it.id}`,
+            order: g.order,
+            name: g.name,
+            items: [it],
+            totalQty: itQty,
+            readyQty: itReady
+          });
+        });
+        continue;
+      }
+
       const isPartial = g.readyQty > 0 && g.readyQty < g.totalQty;
       if (g.totalQty < 10 && !isPartial) continue;
       if (!prepBoardShowCompleted && g.readyQty >= g.totalQty) continue;
       entries.push({
         ...g,
         remainingQty: Math.max(0, g.totalQty - g.readyQty),
-        isPartial
+        isPartial,
+        isSplitCard: false
       });
     }
 
@@ -722,9 +769,12 @@
       const undoStep = g.totalQty >= 100 ? -25 : -5;
       const timing = getCountdownStatus(g.order.pickup_time);
       const safeKey = g.key.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safeParentKey = (g.parentGroupKey || g.key).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       const readyByNames = Array.from(g.verifiedBySet).join(', ');
-      const groupedNote = g.items.length > 1
-        ? `<span class="prep-grouped-badge">${g.items.length} groups combined</span>`
+      const groupedNote = g.isSplitCard
+        ? `<button type="button" class="prep-grouped-badge prep-grouped-btn split" onclick="window.CFA_APP.togglePrepGroupSplit('${safeParentKey}', event)" title="Click to combine back into one card">↺ Combine (${g.splitTotal}) • Group ${g.splitIndex}/${g.splitTotal}</button>`
+        : g.items.length > 1
+        ? `<button type="button" class="prep-grouped-badge prep-grouped-btn" onclick="window.CFA_APP.togglePrepGroupSplit('${safeKey}', event)" title="Click to ungroup into separate line items">${g.items.length} groups combined ▾</button>`
         : '';
 
       return `
@@ -2155,6 +2205,7 @@
     setPrepBoardFilter,
     updateGroupProgress,
     promptGroupProgress,
+    togglePrepGroupSplit,
     toggleFocusOrder,
     openQuickModModal,
     openNewOrderModal,
