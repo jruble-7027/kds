@@ -1961,6 +1961,150 @@ body.kitchen-mode .prep-bump-btn.set {
   color: #FFFFFF;
 }
 
+/* =========================================================================
+   ADMIN & STORE SETTINGS TAB
+   ========================================================================= */
+.admin-panel {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 0 32px;
+}
+
+.admin-panel-header {
+  margin-bottom: 20px;
+}
+
+.admin-panel-header h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.admin-panel-header p {
+  font-size: 0.92rem;
+  color: #64748B;
+  margin-top: 4px;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+
+.admin-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-card h3 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0F172A;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-card-desc {
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.admin-url-box {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-url-box code {
+  font-size: 0.82rem;
+  color: #0F172A;
+  word-break: break-all;
+}
+
+.admin-copy-btn {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.admin-actions-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.admin-btn-neutral {
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: #F8FAFC;
+  color: #0F172A;
+  border-color: #CBD5E1;
+}
+
+.admin-btn-blue {
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border-color: #93C5FD;
+}
+
+.admin-btn-danger {
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: #FEF2F2;
+  color: #DC2626;
+  border-color: #FCA5A5;
+}
+
+.admin-card-planned {
+  border-style: dashed;
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+}
+
+.admin-soon-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FCD34D;
+}
+
+.admin-planned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: #475569;
+  font-weight: 600;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {

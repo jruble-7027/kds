@@ -19,6 +19,9 @@
   // DOM Elements
   const deskViewBtn = document.getElementById('view-desk-btn');
   const kitchenViewBtn = document.getElementById('view-kitchen-btn');
+  const adminViewBtn = document.getElementById('view-admin-btn');
+  const headerSubbar = document.getElementById('header-subbar');
+  const adminPanel = document.getElementById('admin-panel');
   const audioToggleBtn = document.getElementById('audio-toggle-btn');
   const ordersGrid = document.getElementById('orders-grid');
   const emptyState = document.getElementById('empty-state');
@@ -1474,20 +1477,49 @@
     currentView = view;
     const now = new Date();
     const hasTodayOrders = orders.some(o => o.status !== 'completed' && isSameCalendarDay(new Date(o.pickup_time), now));
+    deskViewBtn.classList.remove('active');
+    kitchenViewBtn.classList.remove('active', 'kitchen-active');
+    if (adminViewBtn) adminViewBtn.classList.remove('active');
+
+    if (view === 'admin') {
+      document.body.classList.remove('kitchen-mode');
+      if (adminViewBtn) adminViewBtn.classList.add('active');
+      if (headerSubbar) headerSubbar.style.display = 'none';
+      if (ordersGrid) ordersGrid.style.display = 'none';
+      if (emptyState) emptyState.style.display = 'none';
+      if (archiveOutreachBar) archiveOutreachBar.style.display = 'none';
+      if (adminPanel) adminPanel.style.display = 'block';
+      document.title = '⚙️ Admin — Catering Portal';
+      return;
+    }
+
+    if (headerSubbar) headerSubbar.style.display = '';
+    if (ordersGrid) ordersGrid.style.display = '';
+    if (adminPanel) adminPanel.style.display = 'none';
+
     if (view === 'kitchen') {
       document.body.classList.add('kitchen-mode');
-      deskViewBtn.classList.remove('active');
       kitchenViewBtn.classList.add('active', 'kitchen-active');
       document.title = '🍳 Kitchen Touch Display (KDS)';
       setActiveFilterTab(hasTodayOrders ? 'today' : 'all');
     } else {
       document.body.classList.remove('kitchen-mode');
-      kitchenViewBtn.classList.remove('active', 'kitchen-active');
       deskViewBtn.classList.add('active');
       document.title = '📋 Catering Portal & Order Desk';
       setActiveFilterTab('all');
     }
     renderOrders();
+  }
+
+  let currentKitchenUrl = `${window.location.origin}?view=kitchen`;
+
+  async function copyKitchenUrl() {
+    try {
+      await navigator.clipboard.writeText(currentKitchenUrl);
+      showToast('✓ Copied Kitchen Tablet URL!');
+    } catch {
+      window.prompt('Copy this Kitchen Tablet URL:', currentKitchenUrl);
+    }
   }
 
   // --- IP / NETWORK DISCOVERY ---
@@ -1496,17 +1528,20 @@
       const ipTextEl = document.getElementById('local-ip-text');
       const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
       if (!isLocalhost) {
+        currentKitchenUrl = `${window.location.origin}?view=kitchen`;
         if (ipTextEl) {
-          ipTextEl.innerHTML = `📱 <strong>Connect Kitchen Tablet:</strong> Open <code>${window.location.origin}?view=kitchen</code> on any touchscreen or tablet`;
+          ipTextEl.innerHTML = `<code>${escapeHtml(currentKitchenUrl)}</code>`;
         }
         return;
       }
       const res = await fetch('/api/network-info');
       if (!res.ok) return;
       const data = await res.json();
-      if (data.localAddresses && data.localAddresses.length > 0 && ipTextEl) {
-        const ip = data.localAddresses[0].address;
-        ipTextEl.innerHTML = `📱 <strong>Connect Kitchen Tablet:</strong> Open <code>http://${ip}:${data.port}?view=kitchen</code> on any touchscreen or tablet`;
+      if (data.localAddresses && data.localAddresses.length > 0) {
+        currentKitchenUrl = `http://${data.localAddresses[0].address}:${data.port}?view=kitchen`;
+        if (ipTextEl) {
+          ipTextEl.innerHTML = `<code>${escapeHtml(currentKitchenUrl)}</code>`;
+        }
       }
     } catch {}
   }
@@ -1518,6 +1553,8 @@
     const viewParam = urlParams.get('view');
     if (viewParam === 'kitchen' || window.location.pathname === '/kds') {
       switchView('kitchen');
+    } else if (viewParam === 'admin') {
+      switchView('admin');
     } else {
       switchView('desk');
     }
@@ -1525,6 +1562,7 @@
     // View button listeners
     deskViewBtn.addEventListener('click', () => switchView('desk'));
     kitchenViewBtn.addEventListener('click', () => switchView('kitchen'));
+    if (adminViewBtn) adminViewBtn.addEventListener('click', () => switchView('admin'));
 
     // Audio toggle
     audioToggleBtn.addEventListener('click', () => {
@@ -1627,6 +1665,7 @@
     deleteOrder,
     clearAllOrders,
     seedDemoOrders,
+    copyKitchenUrl,
     toggleFocusOrder,
     openQuickModModal,
     openNewOrderModal,

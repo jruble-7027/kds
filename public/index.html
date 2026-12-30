@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Catering Fulfillment & Kitchen Display</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261230c">
+  <link rel="stylesheet" href="css/styles.css?v=20261230d">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>">
 </head>
 <body>
@@ -40,28 +40,15 @@
           <button id="view-kitchen-btn" class="view-btn" title="Touchscreen display for Kitchen Staff">
             🍳 Kitchen KDS
           </button>
+          <button id="view-admin-btn" class="view-btn" title="Admin tools, tablet setup, and future user accounts">
+            ⚙️ Admin
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- Network Info Banner (for kitchen tablet connection) -->
-    <div id="local-ip-banner" style="background: #EEF2F6; padding: 6px 24px; font-size: 0.8rem; color: #334155; border-bottom: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-      <span id="local-ip-text">📱 <strong>Kitchen Touchscreen Setup:</strong> Open this URL on any iPad or kitchen tablet: <code>http://localhost:3000?view=kitchen</code></span>
-      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-        <button id="seed-demo-orders-btn" class="btn-card-action" style="padding: 2px 10px; font-size: 0.75rem; background: #EFF6FF; color: #1D4ED8; border-color: #93C5FD; font-weight: 700;" onclick="window.CFA_APP.seedDemoOrders()">
-          ✨ Load Demo Orders
-        </button>
-        <button id="clear-all-orders-btn" class="btn-card-action" style="padding: 2px 10px; font-size: 0.75rem; background: #FEF2F2; color: #DC2626; border-color: #FCA5A5; font-weight: 700;" onclick="window.CFA_APP.clearAllOrders()">
-          🗑️ Clear All Orders
-        </button>
-        <a href="kds-companion-extension.zip" download class="btn-card-action" style="padding: 2px 10px; font-size: 0.75rem; text-decoration: none; background: #FFF; color: #0F172A; border-color: #CBD5E1; font-weight: 700;">
-          📥 Download Tablet Extension (.zip)
-        </a>
-      </div>
-    </div>
-
     <!-- Subbar: Filters, Search & Fast Action Buttons -->
-    <div class="header-subbar">
+    <div id="header-subbar" class="header-subbar">
       <div class="filter-group">
         <button class="filter-tab active" data-filter="all">All Active <span class="tab-count" id="count-all">0</span></button>
         <button class="filter-tab" data-filter="today">📅 Today <span class="tab-count" id="count-today">0</span></button>
@@ -127,6 +114,53 @@
         ✨ Load Sample Demo Orders
       </button>
     </div>
+
+    <!-- Admin Panel (Shown when ⚙️ Admin tab is active) -->
+    <section id="admin-panel" class="admin-panel" style="display: none;">
+      <div class="admin-panel-header">
+        <h2>⚙️ Admin &amp; Store Settings</h2>
+        <p>Manage tablet setup, companion extension downloads, test data, and future staff accounts.</p>
+      </div>
+
+      <div class="admin-grid">
+        <div class="admin-card">
+          <h3>📱 Kitchen Touchscreen &amp; Extension</h3>
+          <p class="admin-card-desc">Open this URL on any iPad or kitchen tablet to launch the live display:</p>
+          <div class="admin-url-box">
+            <span id="local-ip-text"><code>http://localhost:3000?view=kitchen</code></span>
+            <button type="button" class="btn-card-action admin-copy-btn" onclick="window.CFA_APP.copyKitchenUrl()">Copy URL</button>
+          </div>
+          <div class="admin-actions-row">
+            <a href="kds-companion-extension.zip" download class="btn-card-action admin-btn-neutral">
+              📥 Download Tablet Extension (.zip)
+            </a>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <h3>🛠️ Order Data &amp; Demo Controls</h3>
+          <p class="admin-card-desc">Load sample orders for presentations, or clear the KDS board to start fresh before a new sync.</p>
+          <div class="admin-actions-row">
+            <button id="seed-demo-orders-btn" type="button" class="btn-card-action admin-btn-blue" onclick="window.CFA_APP.seedDemoOrders()">
+              ✨ Load Demo Orders
+            </button>
+            <button id="clear-all-orders-btn" type="button" class="btn-card-action admin-btn-danger" onclick="window.CFA_APP.clearAllOrders()">
+              🗑️ Clear All Orders
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-card admin-card-planned">
+          <h3>👥 Staff Logins &amp; Audit Identity <span class="admin-soon-badge">Planned</span></h3>
+          <p class="admin-card-desc">Add individual team member logins or quick-switch PINs so the operator can see exactly who checked off each item, bumped prep counts, or modified orders in <strong>📜 History</strong>.</p>
+          <div class="admin-planned-list">
+            <span>• Individual staff accounts &amp; PINs</span>
+            <span>• Operator / Manager vs. Kitchen role permissions</span>
+            <span>• Named user attribution in every audit log entry</span>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- =========================================================================
@@ -343,6 +377,6 @@
 
   <!-- CFA Menu & App Scripts -->
   <script src="js/cfa-menu.js"></script>
-  <script src="js/app.js?v=20261230c"></script>
+  <script src="js/app.js?v=20261230d"></script>
 </body>
 </html>
