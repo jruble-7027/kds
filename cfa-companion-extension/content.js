@@ -25,6 +25,11 @@
 
   const PROMISED_DATE_REGEX = /\b(?:(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?),?\s+)?(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}\/\d{1,2}\/\d{2,4}),?\s*(?:at\s+)?\d{1,2}:\d{2}\s*[ap]m\b/i;
   const PROMISED_DATE_GLOBAL_REGEX = /\b(?:(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?),?\s+)?(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}\/\d{1,2}\/\d{2,4}),?\s*(?:at\s+)?\d{1,2}:\d{2}\s*[ap]m\b/gi;
+  // New CFA Home Dashboard grouped date headers (e.g. "Wednesday, December 30, 2026" or "Thursday, December 31, 2026")
+  const DATE_HEADER_REGEX = /\b(?:(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?),?\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s*\d{4}\b/i;
+  const DATE_HEADER_GLOBAL_REGEX = /\b(?:(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?),?\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s*\d{4}\b/gi;
+  const TIME_ONLY_REGEX = /\b\d{1,2}:\d{2}\s*[ap]m\b/i;
+  const TIME_ONLY_GLOBAL_REGEX = /\b\d{1,2}:\d{2}\s*[ap]m\b/gi;
 
   const DEFAULT_CLOUD_URL = 'https://kds-production-9203.up.railway.app';
   let kdsServerUrl = (localStorage.getItem('cfa_kds_server_url') || DEFAULT_CLOUD_URL).trim().replace(/\/+$/, '');
@@ -159,11 +164,19 @@
       .join('')
       .toUpperCase()
       .slice(0, 3);
+    const iso = parsePromisedDateToIso(promisedDateStr);
+    let datePart = '';
+    if (iso) {
+      const d = new Date(iso);
+      if (!isNaN(d.getTime())) {
+        datePart = `${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-`;
+      }
+    }
     const timeMatch = (promisedDateStr || '').match(/(\d{1,2}):(\d{2})\s*([ap]m)/i);
     if (timeMatch) {
-      return `#CFA-${initials}-${timeMatch[1]}${timeMatch[2]}${timeMatch[3][0].toUpperCase()}`;
+      return `#CFA-${initials}-${datePart}${timeMatch[1]}${timeMatch[2]}${timeMatch[3][0].toUpperCase()}`;
     }
-    return `#CFA-${initials}`;
+    return `#CFA-${initials}${datePart ? '-' + datePart.slice(0, -1) : ''}`;
   }
 
   function isBadPaymentStatus(statusStr) {
@@ -182,11 +195,13 @@
     if (!raw) return '';
     return raw
       .replace(
-        /\b(Guest\s*Name|Promised\s*Date|Method|Total|Payment\s*Status|Source|Upcoming|Past|Orders|Search\s*guest\s*name|Select\s*Date\s*Range|Payment|Received|Pending|Error|Failed|Declined|Cancell?ed|Voided|Catering|Management|Tool|Mobile|App|Web|Pickup|Delivery|Curbside|Paid|Unpaid|Invoiced)\b/gi,
+        /\b(Restaurant\s+Point\s+of\s+Sale|Point\s+of\s+Sale|Customer\s*Name|Guest\s*Name|Promised\s*Time|Promised\s*Date|Order\s*Total|Method|Type|Total|Payment\s*Status|Source|Upcoming|Past|Orders|Search\s*by\s*Guest\s*Name|Search\s*guest\s*name|Select\s*Date\s*Range|Tendered|Payment|Received|Pending|Error|Failed|Declined|Cancell?ed|Voided|Catering|Management|Tool|Mobile|App|Web|One\s*App|Third\s*Party|Pickup|Delivery|Curbside|Dine-In|Paid|Unpaid|Invoiced|POS)\b/gi,
         ''
       )
+      .replace(/\(\s*\)/g, '')
       .replace(/\$[\d,.]+/g, '')
       .replace(/^[^A-Za-z]+/g, '')
+      .replace(/[\s\-–—]+$/g, '')
       .replace(/\b[V]\b\s*/g, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -879,11 +894,69 @@
     }
   }
 
+  function parseGroupedRowText(rowText, sectionDateStr) {
+    if (!rowText || !sectionDateStr) return null;
+    const normalized = rowText.replace(/\r/g, '\n').replace(/\t/g, '\n');
+    const timeMatch = normalized.match(TIME_ONLY_REGEX);
+    if (!timeMatch) return null;
+    if (!/\$\d|\b(Pickup|Delivery|Curbside|Dine-In)\b/i.test(normalized)) return null;
+
+    const timeStr = timeMatch[0].replace(/\s+/g, ' ').trim();
+    const promisedDate = `${sectionDateStr}, ${timeStr}`;
+    const timeIdx = normalized.indexOf(timeMatch[0]);
+
+    const beforeTime = normalized.slice(0, timeIdx);
+    const afterTime = normalized.slice(timeIdx + timeMatch[0].length);
+
+    const beforeLines = beforeTime
+      .split('\n')
+      .map((l) => cleanGuestName(l))
+      .filter((l) => l.length >= 2 && /[A-Za-z]{2,}/.test(l));
+
+    let guestName = '';
+    if (
+      beforeLines.length >= 2 &&
+      !beforeLines[beforeLines.length - 2].includes(' ') &&
+      !beforeLines[beforeLines.length - 1].includes(' ')
+    ) {
+      guestName = `${beforeLines[beforeLines.length - 2]} ${beforeLines[beforeLines.length - 1]}`;
+    } else if (beforeLines.length > 0) {
+      guestName = beforeLines[beforeLines.length - 1];
+    }
+    guestName = cleanGuestName(guestName);
+    if (!guestName || guestName.length < 2) return null;
+
+    const methodMatch = afterTime.match(/\b(Pickup|Delivery|Curbside|Dine-In)\b/i);
+    const totalMatch = afterTime.match(/\$\d[\d,]*\.\d{2}/);
+    const paymentMatch = afterTime.match(
+      /\b(Tendered\s*\([^)]+\)|Payment\s+Received|Payment\s+Pending|Payment\s+Error|Payment\s+Failed|Order\s+Cancell?ed|Cancell?ed|Error|Failed|Declined|Paid|Unpaid|Invoiced|House\s+Account)\b/i
+    );
+    const sourceMatch = normalized.match(
+      /\b(Restaurant\s+Point\s+of\s+Sale|Catering\s+Management\s+Tool|Mobile\s+App|Web|One\s+App|Phone|POS)\b/i
+    );
+
+    const method = methodMatch ? (/delivery/i.test(methodMatch[1]) ? 'Delivery' : 'Pickup') : 'Pickup';
+    const total = totalMatch ? totalMatch[0] : '';
+    const paymentStatus = paymentMatch ? paymentMatch[0].replace(/\s+/g, ' ').trim() : 'Payment Received';
+    const source = sourceMatch ? sourceMatch[0].replace(/\s+/g, ' ') : 'CFA Home';
+
+    return {
+      guestName,
+      promisedDate,
+      pickupIso: parsePromisedDateToIso(promisedDate),
+      method,
+      total,
+      paymentStatus,
+      source,
+      orderNumber: buildOrderCode(guestName, promisedDate)
+    };
+  }
+
   function scanCfaDashboardAndTabs() {
     const parsedRows = [];
     const seenKeys = new Set();
 
-    // Strategy A: DOM elements containing 1 Promised Date
+    // Strategy A: Old flat-table DOM elements containing 1 full Promised Date + Time
     const allElements = Array.from(document.body.querySelectorAll('tr, [role="row"], li, div'));
     for (const el of allElements) {
       if (root.contains(el)) continue;
@@ -919,6 +992,48 @@
         });
         actionCell.appendChild(btn);
         el.appendChild(actionCell);
+      }
+    }
+
+    // Strategy C (New 2026 CFA Home Layout): Date-grouped section cards
+    // e.g. Header "Wednesday, December 30, 2026 (1)" -> Rows with "Customer Name | 9:13 AM | Pickup | Tendered (POS) | $0.00"
+    if (document.body) {
+      let pageText = (document.body.innerText || '').replace(root.innerText || '', '');
+      const openModals = Array.from(document.querySelectorAll('[role="dialog"], .modal, [class*="modal" i], [class*="dialog" i]'));
+      for (const m of openModals) {
+        if (m && m.innerText) {
+          pageText = pageText.replace(m.innerText, '');
+        }
+      }
+
+      const dateHeaders = Array.from(pageText.matchAll(DATE_HEADER_GLOBAL_REGEX));
+      for (let dIdx = 0; dIdx < dateHeaders.length; dIdx++) {
+        const hdr = dateHeaders[dIdx];
+        const sectionDateStr = hdr[0].replace(/\s+/g, ' ').trim();
+        const sectionStart = hdr.index + hdr[0].length;
+        const sectionEnd = dIdx + 1 < dateHeaders.length ? dateHeaders[dIdx + 1].index : pageText.length;
+        const sectionText = pageText.slice(sectionStart, sectionEnd);
+
+        const timeMatches = Array.from(sectionText.matchAll(TIME_ONLY_GLOBAL_REGEX));
+        for (let tIdx = 0; tIdx < timeMatches.length; tIdx++) {
+          const tm = timeMatches[tIdx];
+          const prevEnd = tIdx > 0 ? timeMatches[tIdx - 1].index + timeMatches[tIdx - 1][0].length : 0;
+          const nextStart = tIdx + 1 < timeMatches.length ? timeMatches[tIdx + 1].index : sectionText.length;
+
+          const beforeChunk = sectionText.slice(Math.max(prevEnd, tm.index - 140), tm.index);
+          const afterChunk = sectionText.slice(tm.index, Math.min(nextStart, tm.index + 160));
+          const combinedChunk = beforeChunk + afterChunk;
+
+          const parsed = parseGroupedRowText(combinedChunk, sectionDateStr);
+          if (parsed && !isPastOrderTime(parsed.pickupIso)) {
+            const uniqueKey = `${parsed.guestName.toLowerCase()}|${parsed.promisedDate.toLowerCase()}`;
+            if (!seenKeys.has(uniqueKey)) {
+              seenKeys.add(uniqueKey);
+              parsed.domElement = findClickableElementForGuestAndTime(parsed.guestName, parsed.promisedDate);
+              parsedRows.push(parsed);
+            }
+          }
+        }
       }
     }
 
