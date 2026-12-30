@@ -463,7 +463,7 @@
       const diffMs = new Date(o.pickup_time) - now;
       return diffMs > -600000 && diffMs <= 45 * 60000;
     });
-    const prepOrders = orders.filter(o => o.status === 'new' || o.status === 'in_prep');
+    const prepOrders = orders.filter(o => o.status === 'new' || o.status === 'in_prep' || o.status === 'packing');
     const inProgressOrders = orders.filter(o => isOrderInProgress(o));
     const readyOrders = orders.filter(o => o.status === 'ready');
     const completedOrders = orders.filter(o => o.status === 'completed');
@@ -493,7 +493,7 @@
     if (items.length === 0) return false;
     const anyStarted = items.some(i => getItemReadyQty(i) > 0);
     const anyRemaining = items.some(i => getItemReadyQty(i) < Math.max(1, Number(i.quantity) || 1));
-    return anyStarted && anyRemaining;
+    return (anyStarted && anyRemaining) || order.status === 'packing';
   }
 
   function populateArchiveMonthFilter() {
@@ -545,7 +545,7 @@
         const diffMs = new Date(order.pickup_time) - now;
         return order.status !== 'completed' && diffMs > -600000 && diffMs <= 45 * 60000;
       }
-      if (currentFilter === 'prep') return order.status === 'new' || order.status === 'in_prep';
+      if (currentFilter === 'prep') return order.status === 'new' || order.status === 'in_prep' || order.status === 'packing';
       if (currentFilter === 'in_progress') return isOrderInProgress(order);
       if (currentFilter === 'ready') return order.status === 'ready';
       if (currentFilter === 'completed') {
@@ -617,6 +617,7 @@
       return { label: '⚠️ PAYMENT ERROR', cls: 'status-error' };
     }
     if (status === 'in_prep') return { label: '👨‍🍳 IN PREP', cls: 'status-in_prep' };
+    if (status === 'packing') return { label: '📦 PACKING', cls: 'status-packing' };
     if (status === 'ready') return { label: '✅ READY', cls: 'status-ready' };
     if (status === 'completed') return { label: '✓ FULFILLED', cls: 'status-completed' };
     return null;
@@ -698,21 +699,29 @@
     // 4-step Prep Journey stage (hidden on completed/cancelled/error orders)
     let journeyHtml = '';
     if (!['completed', 'cancelled', 'error'].includes(order.status) && totalCount > 0) {
-      const stageIdx = allPacked || order.status === 'ready'
+      const stageIdx = order.status === 'ready' || allPacked
         ? 3
-        : progressPercent >= 75
+        : order.status === 'packing' || progressPercent >= 75
         ? 2
-        : (readyUnits > 0 || order.status === 'in_prep')
+        : (order.status === 'in_prep' || readyUnits > 0)
         ? 1
         : 0;
-      const stages = ['Queued', 'In Prep', 'Packing', 'Ready'];
+      const stages = [
+        { label: 'Queued', status: 'new' },
+        { label: 'In Prep', status: 'in_prep' },
+        { label: 'Packing', status: 'packing' },
+        { label: 'Ready', status: 'ready' }
+      ];
       journeyHtml = `
-        <div class="prep-journey-bar" title="Live Food Prep Journey">
-          ${stages.map((label, idx) => `
-            <div class="journey-step ${idx < stageIdx ? 'done' : idx === stageIdx ? 'active' : ''}">
+        <div class="prep-journey-bar" title="Tap any stage to update the order status">
+          ${stages.map((st, idx) => `
+            <button type="button"
+                    class="journey-step journey-step-btn ${idx < stageIdx ? 'done' : idx === stageIdx ? 'active' : ''}"
+                    onclick="event.stopPropagation(); window.CFA_APP.setOrderStatus('${order.id}', '${st.status}')"
+                    title="Move order to ${st.label}">
               <span class="journey-dot">${idx < stageIdx ? '✓' : idx + 1}</span>
-              <span class="journey-label">${label}</span>
-            </div>
+              <span class="journey-label">${st.label}</span>
+            </button>
           `).join('<div class="journey-line"></div>')}
         </div>
       `;

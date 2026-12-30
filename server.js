@@ -280,7 +280,7 @@ function getAllOrders() {
   db.prepare(`
     UPDATE orders
     SET status = 'completed', is_new_unseen = 0, has_unacknowledged_change = 0
-    WHERE pickup_time < ? AND status IN ('new', 'in_prep', 'ready')
+    WHERE pickup_time < ? AND status IN ('new', 'in_prep', 'packing', 'ready')
   `).run(autoArchiveCutoffIso);
 
   const orders = db.prepare('SELECT * FROM orders ORDER BY pickup_time ASC').all();
@@ -1056,9 +1056,12 @@ const server = http.createServer(async (req, res) => {
       const allChecked = allItems.length > 0 && verifiedCountNow === allItems.length;
       const currentOrd = db.prepare('SELECT status FROM orders WHERE id = ?').get(item.order_id);
       let nextOrdStatus = currentOrd ? currentOrd.status : 'new';
-      if (currentOrd && ['new', 'in_prep', 'ready'].includes(currentOrd.status)) {
+      if (currentOrd && ['new', 'in_prep', 'packing', 'ready'].includes(currentOrd.status)) {
         if (allChecked) {
           nextOrdStatus = 'ready';
+        } else if (currentOrd.status === 'packing') {
+          // Preserve manual Packing stage until 100% complete
+          nextOrdStatus = 'packing';
         } else if (anyProgressNow && currentOrd.status === 'new') {
           nextOrdStatus = 'in_prep';
         } else if (!allChecked && currentOrd.status === 'ready') {
@@ -1141,9 +1144,11 @@ const server = http.createServer(async (req, res) => {
       const anyProgress = allItems.some(i => i.is_verified === 1 || (Number(i.quantity_ready) || 0) > 0);
       const currentOrd = db.prepare('SELECT status FROM orders WHERE id = ?').get(item.order_id);
       let nextOrdStatus = currentOrd ? currentOrd.status : 'new';
-      if (currentOrd && ['new', 'in_prep', 'ready'].includes(currentOrd.status)) {
+      if (currentOrd && ['new', 'in_prep', 'packing', 'ready'].includes(currentOrd.status)) {
         if (allComplete) {
           nextOrdStatus = 'ready';
+        } else if (currentOrd.status === 'packing') {
+          nextOrdStatus = 'packing';
         } else if (anyProgress) {
           nextOrdStatus = 'in_prep';
         } else {

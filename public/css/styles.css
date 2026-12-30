@@ -2346,6 +2346,40 @@ body.kitchen-mode .staff-login-btn.signed-in {
   margin-top: 2px;
 }
 
+.journey-step-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.journey-step-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.journey-step-btn:active {
+  transform: scale(0.96);
+}
+
+body.kitchen-mode .journey-step-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.status-pill.status-packing {
+  background: #DBEAFE;
+  color: #1D4ED8;
+  border: 1px solid #93C5FD;
+}
+
+body.kitchen-mode .status-pill.status-packing {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93C5FD;
+  border-color: #3B82F6;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {
