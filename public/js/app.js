@@ -689,6 +689,7 @@
 
     prepBoardGroupMap = groupMap;
     const entries = [];
+    const splitExtras = [];
     for (const g of groupMap.values()) {
       const isSplit = g.items.length > 1 && ungroupedPrepKeys.has(g.key);
       if (isSplit) {
@@ -697,8 +698,9 @@
           const itReady = getItemReadyQty(it);
           const itPartial = itReady > 0 && itReady < itQty;
           if (!prepBoardShowCompleted && itReady >= itQty) return;
+          const splitKey = `${g.key}|__split_${it.id}`;
           entries.push({
-            key: `${g.key}|__split_${it.id}`,
+            key: splitKey,
             parentGroupKey: g.key,
             splitIndex: idx + 1,
             splitTotal: g.items.length,
@@ -712,15 +714,14 @@
             isSplitCard: true,
             verifiedBySet: new Set(it.is_verified && it.verified_by ? [it.verified_by] : [])
           });
-          // Register split card so updateGroupProgress/promptGroupProgress works seamlessly
-          groupMap.set(`${g.key}|__split_${it.id}`, {
-            key: `${g.key}|__split_${it.id}`,
+          splitExtras.push([splitKey, {
+            key: splitKey,
             order: g.order,
             name: g.name,
             items: [it],
             totalQty: itQty,
             readyQty: itReady
-          });
+          }]);
         });
         continue;
       }
@@ -734,6 +735,9 @@
         isPartial,
         isSplitCard: false
       });
+    }
+    for (const [k, v] of splitExtras) {
+      groupMap.set(k, v);
     }
 
     entries.sort((a, b) => {
