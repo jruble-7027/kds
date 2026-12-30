@@ -2312,6 +2312,40 @@ body.kitchen-mode .staff-login-btn.signed-in {
   border-top: 1px dashed #CBD5E1;
 }
 
+/* Streamlined Order Card Header */
+.card-header-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.card-header .order-ref {
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.card-header .order-num {
+  font-size: 0.96rem;
+  font-weight: 900;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timing-pills-row,
+.timing-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.timing-status-row {
+  margin-top: 2px;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
   .header-top {

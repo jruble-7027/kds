@@ -823,11 +823,9 @@
       ` : ''}
 
       <div class="card-header" onclick="window.CFA_APP.toggleFocusOrder('${order.id}', event)" title="Tap header to toggle Full-Screen Focus View">
-        <div style="min-width: 0; flex: 1;">
+        <div class="card-header-left">
           <div class="order-ref">
             <span class="order-num">${escapeHtml(order.order_number)}</span>
-            <span class="order-type-badge ${order.order_type.toLowerCase()}">${escapeHtml(order.order_type)}</span>
-            ${statusMeta ? `<span class="status-pill ${statusMeta.cls}">${statusMeta.label}</span>` : ''}
             ${isFocused ? `<span class="focus-toggle-pill active">✕ Close Full View</span>` : ''}
           </div>
           <div class="customer-name ${isCancelled ? 'cancelled-text' : ''}">${escapeHtml(order.customer_name)}</div>
@@ -836,8 +834,14 @@
         </div>
         <div class="timing-badge">
           <div class="time-val">${formatPickupTime(order.pickup_time)}</div>
-          <div class="time-countdown ${timing.cls}">${timing.text}</div>
-          <div class="packed-pill ${allPacked ? 'all-packed' : ''}">${packedLabel}</div>
+          <div class="timing-pills-row">
+            <div class="time-countdown ${timing.cls}">${timing.text}</div>
+            <div class="packed-pill ${allPacked ? 'all-packed' : ''}">${packedLabel}</div>
+          </div>
+          <div class="timing-status-row">
+            <span class="order-type-badge ${order.order_type.toLowerCase()}">${escapeHtml(order.order_type)}</span>
+            ${statusMeta ? `<span class="status-pill ${statusMeta.cls}">${statusMeta.label}</span>` : ''}
+          </div>
         </div>
       </div>
 
