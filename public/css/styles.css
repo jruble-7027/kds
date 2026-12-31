@@ -477,12 +477,13 @@ body {
 
 /* Order Card Header */
 .card-header {
-  padding: 14px 16px;
+  padding: 12px 16px;
   background: #F8FAFC;
   border-bottom: 1px solid var(--border-color);
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   cursor: pointer;
   user-select: none;
   transition: background 0.15s ease;
@@ -2328,38 +2329,56 @@ body.kitchen-mode .staff-login-btn.signed-in {
   border-top: 1px dashed #CBD5E1;
 }
 
-/* Streamlined Order Card Header */
-.card-header-left {
-  min-width: 0;
-  flex: 1;
+/* Streamlined Order Card Header (3-Row Uniform Layout) */
+.card-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.card-header-customer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  width: 100%;
+}
+
+.card-header-customer .customer-phone {
+  white-space: nowrap;
+}
+
+.card-header-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.card-header-badges .time-countdown {
+  margin-top: 0;
 }
 
 .card-header .order-ref {
+  min-width: 0;
+  flex: 1;
   flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
 }
 
 .card-header .order-num {
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 900;
   letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.timing-pills-row,
-.timing-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.timing-status-row {
-  margin-top: 2px;
 }
 
 .journey-step-btn {

@@ -1095,25 +1095,23 @@
       ` : ''}
 
       <div class="card-header" onclick="window.CFA_APP.toggleFocusOrder('${order.id}', event)" title="Tap header to toggle Full-Screen Focus View">
-        <div class="card-header-left">
+        <div class="card-header-top">
           <div class="order-ref">
             <span class="order-num">${escapeHtml(order.order_number)}</span>
             ${isFocused ? `<span class="focus-toggle-pill active">✕ Close Full View</span>` : ''}
           </div>
-          <div class="customer-name ${isCancelled ? 'cancelled-text' : ''}">${escapeHtml(order.customer_name)}</div>
-          ${order.customer_phone ? `<div class="customer-org customer-phone">📞 ${escapeHtml(order.customer_phone)}</div>` : ''}
-          ${order.organization ? `<div class="customer-org customer-delivery">📍 Delivery: ${escapeHtml(order.organization)}</div>` : ''}
-        </div>
-        <div class="timing-badge">
           <div class="time-val">${formatPickupTime(order.pickup_time)}</div>
-          <div class="timing-pills-row">
-            <div class="time-countdown ${timing.cls}">${timing.text}</div>
-            <div class="packed-pill ${allPacked ? 'all-packed' : ''}">${packedLabel}</div>
-          </div>
-          <div class="timing-status-row">
-            <span class="order-type-badge ${order.order_type.toLowerCase()}">${escapeHtml(order.order_type)}</span>
-            ${statusMeta ? `<span class="status-pill ${statusMeta.cls}">${statusMeta.label}</span>` : ''}
-          </div>
+        </div>
+        <div class="card-header-customer">
+          <span class="customer-name ${isCancelled ? 'cancelled-text' : ''}">${escapeHtml(order.customer_name)}</span>
+          ${order.customer_phone ? `<span class="customer-org customer-phone">📞 ${escapeHtml(order.customer_phone)}</span>` : ''}
+        </div>
+        ${order.organization ? `<div class="customer-org customer-delivery">📍 Delivery: ${escapeHtml(order.organization)}</div>` : ''}
+        <div class="card-header-badges">
+          <div class="time-countdown ${timing.cls}">${timing.text}</div>
+          <div class="packed-pill ${allPacked ? 'all-packed' : ''}">${packedLabel}</div>
+          <span class="order-type-badge ${order.order_type.toLowerCase()}">${escapeHtml(order.order_type)}</span>
+          ${statusMeta ? `<span class="status-pill ${statusMeta.cls}">${statusMeta.label}</span>` : ''}
         </div>
       </div>
 
