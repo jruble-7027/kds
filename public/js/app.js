@@ -847,6 +847,15 @@
     } else {
       emptyState.style.display = 'none';
 
+      // Always sort chronologically so Today is guaranteed at the top and each day runs earliest-to-latest
+      filtered.sort((a, b) => {
+        const ta = new Date(a.pickup_time).getTime();
+        const tb = new Date(b.pickup_time).getTime();
+        const va = isNaN(ta) ? Number.MAX_SAFE_INTEGER : ta;
+        const vb = isNaN(tb) ? Number.MAX_SAFE_INTEGER : tb;
+        return va - vb;
+      });
+
       // Group filtered orders by date so Today, Tomorrow, and Future dates have clear section headers
       const groups = new Map();
       filtered.forEach(order => {
@@ -855,7 +864,9 @@
         groups.get(key).push(order);
       });
 
-      groups.forEach((groupOrders) => {
+      const sortedGroupEntries = Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+      sortedGroupEntries.forEach(([, groupOrders]) => {
         const secInfo = formatDateSectionTitle(groupOrders[0].pickup_time, groupOrders.length);
         const divider = document.createElement('div');
         divider.className = `date-section-divider ${secInfo.isToday ? 'is-today' : ''}`;
