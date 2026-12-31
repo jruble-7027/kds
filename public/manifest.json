@@ -1,0 +1,45 @@
+{
+  "name": "Catering Fulfillment & Kitchen Display",
+  "short_name": "Catering KDS",
+  "description": "Live Kitchen Display, Batch Prep Board, and Order Desk Synchronization.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B111C",
+  "theme_color": "#E5173F",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Kitchen KDS",
+      "short_name": "Kitchen",
+      "url": "/?view=kitchen",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Batch Prep Board",
+      "short_name": "Prep Board",
+      "url": "/?view=prep",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Order Desk",
+      "short_name": "Order Desk",
+      "url": "/?view=desk",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
