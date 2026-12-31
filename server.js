@@ -512,8 +512,12 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Allow public PWA metadata/icon assets without auth so browser Install App works even behind KDS_PASSWORD
+  const PUBLIC_PWA_PATHS = new Set(['/manifest.json', '/sw.js', '/icons/icon-192.png', '/icons/icon-512.png']);
+  const isPublicPwaAsset = PUBLIC_PWA_PATHS.has(pathname);
+
   // Enforce authentication when KDS_PASSWORD is configured
-  if (!isRequestAuthenticated(req, parsedUrl)) {
+  if (!isPublicPwaAsset && !isRequestAuthenticated(req, parsedUrl)) {
     if (pathname.startsWith('/api/')) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Unauthorized. Check KDS Password / API Key in Companion Extension.' }));
