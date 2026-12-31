@@ -380,7 +380,7 @@
         text: isSameDay ? '⚠️ Past Due Today' : `⚠️ Past Due (${d.getMonth() + 1}/${d.getDate()})`,
         cls: 'due-soon'
       };
-    } else if (diffMins <= 45) {
+    } else if (diffMins <= 60) {
       return {
         text: `🔥 DUE IN ${diffMins}m`,
         cls: 'due-soon'
@@ -466,7 +466,7 @@
     const todayOrders = activeOrders.filter(o => isSameCalendarDay(new Date(o.pickup_time), now));
     const dueSoonOrders = activeOrders.filter(o => {
       const diffMs = new Date(o.pickup_time) - now;
-      return diffMs > -600000 && diffMs <= 45 * 60000;
+      return diffMs > -600000 && diffMs <= 60 * 60000;
     });
     const prepOrders = orders.filter(o => o.status === 'new' || o.status === 'in_prep' || o.status === 'packing');
     const inProgressOrders = orders.filter(o => isOrderInProgress(o));
@@ -548,7 +548,7 @@
       }
       if (currentFilter === 'due_soon') {
         const diffMs = new Date(order.pickup_time) - now;
-        return order.status !== 'completed' && diffMs > -600000 && diffMs <= 45 * 60000;
+        return order.status !== 'completed' && diffMs > -600000 && diffMs <= 60 * 60000;
       }
       if (currentFilter === 'prep') return order.status === 'new' || order.status === 'in_prep' || order.status === 'packing';
       if (currentFilter === 'in_progress') return isOrderInProgress(order);
