@@ -402,11 +402,12 @@ body {
 .alert-banner {
   background: linear-gradient(90deg, #DC2626, #B91C1C);
   color: #FFFFFF;
-  padding: 12px 16px;
+  padding: 10px 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   animation: alert-banner-strobe 1s infinite alternate;
 }
 
@@ -418,10 +419,23 @@ body {
 .alert-banner-text {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex: 1 1 180px;
+  min-width: 0;
   font-weight: 800;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
   letter-spacing: -0.2px;
+}
+
+.alert-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  max-width: 100%;
 }
 
 .alert-banner-icon {
@@ -440,18 +454,20 @@ body {
   color: #DC2626;
   border: none;
   font-weight: 800;
-  font-size: 0.82rem;
-  padding: 8px 14px;
+  font-size: 0.78rem;
+  padding: 7px 11px;
   border-radius: 6px;
   cursor: pointer;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  min-height: 40px;
-  display: flex;
+  min-height: 36px;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .btn-acknowledge-touch:active {
@@ -1157,9 +1173,9 @@ body.kitchen-mode .card-footer .btn-card-action.btn-delete-action {
 }
 
 body.kitchen-mode .btn-acknowledge-touch {
-  font-size: 0.95rem;
-  padding: 12px 20px;
-  min-height: 48px;
+  font-size: 0.88rem;
+  padding: 10px 14px;
+  min-height: 44px;
 }
 
 /* Lock background page scroll while any modal is open */
@@ -1540,9 +1556,10 @@ body.kitchen-mode .order-card.is-new-unseen .card-header {
   color: #FFFFFF;
   padding: 10px 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   cursor: pointer;
 }
 

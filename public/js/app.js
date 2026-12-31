@@ -1054,7 +1054,7 @@
             <span class="alert-banner-icon">🚫</span>
             <span>${escapeHtml(order.alert_message || '🚫 ORDER CANCELLED IN CMT — DO NOT PREP!')}</span>
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <div class="alert-banner-actions">
             ${hasAlert ? `<button class="btn-acknowledge-touch" onclick="window.CFA_APP.acknowledgeAlert('${order.id}', event)">✓ SILENCE</button>` : ''}
             <button class="btn-acknowledge-touch" onclick="window.CFA_APP.deleteOrder('${order.id}', event)">🗑️ REMOVE</button>
           </div>
@@ -1065,7 +1065,7 @@
             <span class="alert-banner-icon">⚠️</span>
             <span>${escapeHtml(order.alert_message || '⚠️ PAYMENT ERROR IN CMT — HOLD PREP!')}</span>
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <div class="alert-banner-actions">
             ${hasAlert ? `<button class="btn-acknowledge-touch" onclick="window.CFA_APP.acknowledgeAlert('${order.id}', event)">✓ ACKNOWLEDGE</button>` : ''}
             <button class="btn-acknowledge-touch" onclick="window.CFA_APP.setOrderStatus('${order.id}', 'new')">✓ CLEAR ERROR</button>
           </div>
@@ -1076,9 +1076,11 @@
             <span class="alert-banner-icon">🔔</span>
             <span>${escapeHtml(order.alert_message || '⚡ MODIFICATION RECEIVED!')}</span>
           </div>
-          <button class="btn-acknowledge-touch" onclick="window.CFA_APP.acknowledgeAlert('${order.id}', event)">
-            ✓ TAP TO ACKNOWLEDGE
-          </button>
+          <div class="alert-banner-actions">
+            <button class="btn-acknowledge-touch" onclick="window.CFA_APP.acknowledgeAlert('${order.id}', event)">
+              ✓ TAP TO ACKNOWLEDGE
+            </button>
+          </div>
         </div>
       ` : isNewUnseen ? `
         <div class="new-order-green-banner" onclick="window.CFA_APP.touchOrder('${order.id}', event)">
