@@ -480,6 +480,10 @@
     setEl('count-all', activeOrders.length);
     setEl('count-today', todayOrders.length);
     setEl('count-due_soon', dueSoonOrders.length);
+    const dueSoonTab = document.querySelector('.filter-tab[data-filter="due_soon"]');
+    if (dueSoonTab) {
+      dueSoonTab.classList.toggle('has-due-soon', dueSoonOrders.length > 0);
+    }
     setEl('count-prep', prepOrders.length);
     setEl('count-in_progress', inProgressOrders.length);
     setEl('count-ready', readyOrders.length);

@@ -233,6 +233,41 @@ body {
   color: #FFF;
 }
 
+@keyframes due-soon-tab-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55), 0 0 10px rgba(234, 88, 12, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.18), 0 0 18px rgba(234, 88, 12, 0.75);
+  }
+}
+
+.filter-tab.has-due-soon,
+body:not(.kitchen-mode) .filter-tab.has-due-soon:not(.active) {
+  background: #FFF7ED;
+  color: #C2410C;
+  border-color: #F97316;
+  animation: due-soon-tab-glow 1.6s infinite ease-in-out;
+}
+
+.filter-tab.has-due-soon:not(.active) .tab-count {
+  background: #EA580C;
+  color: #FFFFFF;
+}
+
+body.kitchen-mode .filter-tab.has-due-soon:not(.active) {
+  background: #431407;
+  color: #FDBA74;
+  border-color: #F97316;
+}
+
+.filter-tab.has-due-soon.active {
+  background: var(--cfa-red);
+  color: #FFFFFF;
+  border-color: var(--cfa-red);
+  animation: due-soon-tab-glow 1.6s infinite ease-in-out;
+}
+
 .subbar-right-actions {
   display: flex;
   align-items: center;
